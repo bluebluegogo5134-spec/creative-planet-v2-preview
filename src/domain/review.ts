@@ -1,5 +1,5 @@
 import { addDaysKey, getWeekStartFromDateKey } from './date'
-import type { CreativeSession } from './model'
+import type { CreativeSession, GoalVersion } from './model'
 import { CREATIVE_NODE_MINUTES, isCreativeSession, summarizeWeek } from './weekly'
 
 export type ReviewPeriodKind = 'week' | 'month' | 'quarter' | 'half' | 'year'
@@ -77,31 +77,31 @@ export function summarizePeriod(sessions: CreativeSession[], period: ReviewPerio
   return {
     nodeCount: nodeDateKeys.length,
     creativeMinutes: creative.reduce((total, session) => total + session.durationMinutes, 0),
-    gymCount: inPeriod.filter((session) => session.type === '健身').length,
+    gymCount: inPeriod.filter((session) => session.activityId === 'builtin:健身' || (!session.activityId && session.type === '健身')).length,
     connectionCount: creative.length,
     activeProjectCount: new Set(creative.map((session) => session.projectId).filter(Boolean)).size,
     nodeDateKeys
   }
 }
 
-export function passingWeekStreak(sessions: CreativeSession[], currentWeek: string): number {
-  let week = summarizeWeek(sessions, currentWeek).passed ? currentWeek : addDaysKey(currentWeek, -7)
+export function passingWeekStreak(sessions: CreativeSession[], currentWeek: string, goals: GoalVersion[] = []): number {
+  let week = summarizeWeek(sessions, currentWeek, goals).passed ? currentWeek : addDaysKey(currentWeek, -7)
   let streak = 0
-  while (summarizeWeek(sessions, week).passed) {
+  while (summarizeWeek(sessions, week, goals).passed) {
     streak += 1
     week = addDaysKey(week, -7)
   }
   return streak
 }
 
-export function longestPassingWeekStreak(sessions: CreativeSession[]): number {
+export function longestPassingWeekStreak(sessions: CreativeSession[], goals: GoalVersion[] = []): number {
   if (!sessions.length) return 0
   const weeks = [...new Set(sessions.map((session) => getWeekStartFromDateKey(session.dateKey)))].sort()
   if (!weeks.length) return 0
   let longest = 0
   let running = 0
   for (let week = weeks[0]; week <= weeks[weeks.length - 1]; week = addDaysKey(week, 7)) {
-    running = summarizeWeek(sessions, week).passed ? running + 1 : 0
+    running = summarizeWeek(sessions, week, goals).passed ? running + 1 : 0
     longest = Math.max(longest, running)
   }
   return longest

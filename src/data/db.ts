@@ -15,7 +15,7 @@ export class CreativePlanetDatabase extends Dexie {
   appState!: EntityTable<AppStateRecord, 'key'>
 
   constructor() {
-    super('creativePlanetV2')
+    super(import.meta.env.VITE_CUSTOM_PREVIEW === 'true' ? 'creativePlanetCustomizationPreview' : 'creativePlanetV2')
     this.version(1).stores({
       projects: 'id, status, updatedAt',
       sessions: 'id, projectId, type, dateKey, weekStart, endedAt',

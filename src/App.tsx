@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { addDaysKey, getWeekStart, getWeekStartFromDateKey, toDateKey } from './domain/date'
-import { CREATIVE_TYPES, type CreativeSession, type DayPeriod, type Project, type WeekPlanItem } from './domain/model'
+import { type CreativeSession, type Project, type WeekPlanItem } from './domain/model'
 import { getElapsedMs } from './domain/timer'
-import { summarizeWeek, WEEKLY_MINUTE_GOAL, WEEKLY_NODE_GOAL } from './domain/weekly'
+import { summarizeWeek, isCreativeSession } from './domain/weekly'
 import { automaticReviewKind, getReviewPeriod, longestPassingWeekStreak, passingWeekStreak, sessionsInPeriod, summarizePeriod, type ReviewPeriodKind } from './domain/review'
 import { weekDateKey } from './data/defaults'
 import { createBackup, restoreBackup } from './data/backup'
 import { useAppStore } from './store/useAppStore'
 import homeHero from '../assets/home-hero-warm.webp'
+import { activityFor, goalForWeek } from './domain/customization'
+import { ActivitySelect, ActivityManager } from './Customization'
+import { WeeklyPlanner } from './WeeklyPlanner'
 
 type Page = 'home' | 'projects' | 'session' | 'plan' | 'review'
 
@@ -30,15 +33,6 @@ const navAssets: Record<Exclude<Page, 'session'>, string> = {
   review: `${import.meta.env.BASE_URL}assets/nav/review.webp?v=1`
 }
 
-const PLAN_TYPES: Array<{ value: WeekPlanItem['type']; label: string }> = [
-  { value: '创作', label: '创作连接' },
-  { value: '健身', label: '健身' },
-  { value: '自由', label: '自由' },
-  { value: '学习', label: '学习' }
-]
-
-const DAY_PERIODS: DayPeriod[] = ['上午', '下午', '晚上']
-
 function FeatherIcon({ className = '' }: { className?: string }) {
   return <img className={`feather-pen-icon ${className}`.trim()} src={featherAsset} alt="" aria-hidden="true" />
 }
@@ -49,11 +43,13 @@ function NavigationIcon({ page }: { page: Page }) {
 }
 
 function CategoryIcon({ type, className = '' }: { type: WeekPlanItem['type']; className?: string }) {
-  const src = type === '创作'
+  const activities = useAppStore((state) => state.activities)
+  const icon = activityFor(type, activities)?.icon
+  const src = type === '创作' || icon === 'feather'
     ? featherAsset
-    : type === '健身'
+    : type === '健身' || icon === 'gym'
       ? reviewAsset('gym.webp')
-      : type === '自由'
+      : type === '自由' || icon === 'star'
         ? reviewAsset('star.webp')
         : studyAsset
   return <img className={`category-icon category-${type} ${className}`.trim()} src={src} alt="" aria-hidden="true" />
@@ -114,6 +110,7 @@ function App() {
 
   return (
     <main className="app-shell">
+      {import.meta.env.VITE_CUSTOM_PREVIEW === 'true' && <div className="preview-notice">自定义功能预览 · 独立测试数据，不影响正式版</div>}
       {error && <div className="error-banner" role="alert">{error}</div>}
       <div ref={pageScrollRef} className="page-scroll">
         {page === 'home' && <HomePage goTo={goToPage} />}
@@ -141,6 +138,7 @@ function App() {
 }
 
 function HomePage({ goTo }: { goTo: (page: Page) => void }) {
+  const goals = useAppStore((state) => state.goals)
   const projects = useAppStore((state) => state.projects)
   const sessions = useAppStore((state) => state.sessions)
   const weekPlan = useAppStore((state) => state.weekPlan)
@@ -148,7 +146,8 @@ function HomePage({ goTo }: { goTo: (page: Page) => void }) {
   const activeTimer = useAppStore((state) => state.activeTimer)
   const setCurrentProject = useAppStore((state) => state.setCurrentProject)
   const currentWeek = getWeekStart(Date.now())
-  const summary = useMemo(() => summarizeWeek(sessions, currentWeek), [sessions, currentWeek])
+  const goal = goalForWeek(goals, currentWeek)
+  const summary = useMemo(() => summarizeWeek(sessions, currentWeek, goals), [sessions, currentWeek, goals])
   const project = projects.find((item) => item.id === currentProjectId) ?? projects[0]
   const recent = sessions.slice(0, 3)
   const completedDates = new Set(summary.nodeDateKeys)
@@ -172,16 +171,16 @@ function HomePage({ goTo }: { goTo: (page: Page) => void }) {
           <div className="section-heading">
             <div>
               <p className="eyebrow">本周达标进度</p>
-              <h2>{summary.passed ? '这一周，星球已经亮起来了' : '守住四次创作连接'}</h2>
+              <h2>{summary.passed ? '这一周，星球已经亮起来了' : `守住 ${goal.nodes} 次创作连接`}</h2>
             </div>
             <span className={`status-seal ${summary.passed ? 'passed' : ''}`}>{summary.passed ? '达标' : '进行中'}</span>
           </div>
           <div className="metric-grid">
-            <Metric icon={<CategoryIcon type="自由" />} label="创作节点" value={`${summary.nodeCount}/${WEEKLY_NODE_GOAL}`} progress={summary.nodeCount / WEEKLY_NODE_GOAL} />
-            <Metric icon={<img src={reviewAsset('clock.webp')} alt="" aria-hidden="true" />} label="累计时长" value={formatMinutes(summary.creativeMinutes)} progress={summary.creativeMinutes / WEEKLY_MINUTE_GOAL} />
+            <Metric icon={<CategoryIcon type="自由" />} label="创作节点" value={`${summary.nodeCount}/${goal.nodes}`} progress={summary.nodeCount / goal.nodes} />
+            <Metric icon={<img src={reviewAsset('clock.webp')} alt="" aria-hidden="true" />} label="累计时长" value={formatMinutes(summary.creativeMinutes)} progress={summary.creativeMinutes / goal.minutes} />
             <Metric icon={<CategoryIcon type="健身" />} label="健身" value={`${summary.gymCount}次`} progress={summary.gymCount / 2} tone="green" />
           </div>
-          {summary.nodeCount > WEEKLY_NODE_GOAL && <p className="extra-node-note">✦ 本周又多点亮了 {summary.nodeCount - WEEKLY_NODE_GOAL} 颗星</p>}
+          {summary.nodeCount > goal.nodes && <p className="extra-node-note">✦ 本周又多点亮了 {summary.nodeCount - goal.nodes} 颗星</p>}
         </article>
 
         <article className="card current-project-card">
@@ -209,13 +208,16 @@ function HomePage({ goTo }: { goTo: (page: Page) => void }) {
             <button className="text-button" type="button" onClick={() => goTo('plan')}>调整</button>
           </div>
           <div className="week-strip">
-            {weekPlan.map((item) => {
+            {Array.from({ length: 7 }, (_, dayIndex) => {
+              const dayItems = weekPlan.filter((entry) => entry.dayIndex === dayIndex)
+              const item = dayItems[0]
+              if (!item) return <div className="day-chip" key={dayIndex}><b>{'一二三四五六日'[dayIndex]}</b><small>留白</small></div>
               const dateKey = weekDateKey(item)
               return (
                 <div className={`day-chip ${completedDates.has(dateKey) ? 'done' : ''}`} key={item.id}>
                   <b>{item.dayLabel.replace('周', '')}</b>
                   <span>{planIcon(item.type, 'week-feather-icon')}</span>
-                  <small>{completedDates.has(dateKey) ? '完成' : item.type}</small>
+                  <small>{completedDates.has(dateKey) ? '完成' : `${item.type}${dayItems.length > 1 ? ` +${dayItems.length - 1}` : ''}`}</small>
                 </div>
               )
             })}
@@ -366,6 +368,7 @@ function DataSafetyCard() {
 }
 
 function SessionPage() {
+  const activities = useAppStore((state) => state.activities)
   const projects = useAppStore((state) => state.projects).filter((project) => project.status === 'active')
   const sessions = useAppStore((state) => state.sessions)
   const currentProjectId = useAppStore((state) => state.currentProjectId)
@@ -378,7 +381,7 @@ function SessionPage() {
   const updateSession = useAppStore((state) => state.updateSession)
   const deleteSession = useAppStore((state) => state.deleteSession)
   const [projectId, setProjectId] = useState(currentProjectId)
-  const [type, setType] = useState<(typeof CREATIVE_TYPES)[number]>('写作')
+  const [type, setType] = useState('写作')
   const [goal, setGoal] = useState('')
   const [showFinish, setShowFinish] = useState(false)
   const [showManual, setShowManual] = useState(false)
@@ -406,7 +409,7 @@ function SessionPage() {
     await addManualSession({
       dateKey: toDateKey(Date.now()),
       projectId: null,
-      type: '健身',
+      type: activities.find((item) => item.id === 'builtin:健身')?.name ?? '健身',
       minutes: gymMinutes,
       done: done || '完成一次健身'
     })
@@ -428,7 +431,7 @@ function SessionPage() {
           <>
             <label>选择项目<select value={projectId} onChange={(event) => setProjectId(event.target.value)}>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
             <div className="two-column-form">
-              <label>这次做什么<select value={type} onChange={(event) => setType(event.target.value as typeof type)}>{CREATIVE_TYPES.map((item) => <option key={item}>{item}</option>)}</select></label>
+              <ActivitySelect value={type} onChange={setType} />
               <label>只推进一件事<input value={goal} onChange={(event) => setGoal(event.target.value)} placeholder="写下这次目标" /></label>
             </div>
             <div className="timer-display">00:00:00</div>
@@ -459,6 +462,7 @@ function SessionPage() {
       </article>}
 
       {sessionNotice && <p className="session-notice" role="status">{sessionNotice}</p>}
+      <ActivityManager />
       {showFinish && activeTimer.status !== 'idle' && <FinishPanel close={() => setShowFinish(false)} save={async (input) => {
         await finishTimer(input)
         if (useAppStore.getState().activeTimer.status === 'idle') {
@@ -522,7 +526,7 @@ function ManualPanel({ projects, close, save }: { projects: Project[]; close: ()
     <article className="card finish-panel">
       <h2>手动补录</h2>
       <div className="two-column-form"><label>日期<input type="date" value={dateKey} onChange={(event) => setDateKey(event.target.value)} /></label><label>分钟<input type="number" min={type === '健身' ? 0 : 1} max="1440" value={minutes} onChange={(event) => setMinutes(Number(event.target.value))} /></label></div>
-      <label>类型<select value={type} onChange={(event) => setType(event.target.value as CreativeSession['type'])}>{[...CREATIVE_TYPES, '健身'].map((item) => <option key={item}>{item}</option>)}</select></label>
+      <ActivitySelect value={type} onChange={setType} />
       {type !== '健身' && <label>项目<select value={projectId} onChange={(event) => setProjectId(event.target.value)}>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>}
       <label>推进了什么<textarea value={done} onChange={(event) => setDone(event.target.value)} /></label>
       <div className="button-row"><button className="secondary-button" type="button" onClick={close}>取消</button><button className="primary-button" type="button" onClick={() => void save({ dateKey, projectId: type === '健身' ? null : projectId, type, minutes, done })}>保存补录</button></div>
@@ -543,7 +547,7 @@ function EditSessionPanel({ session, projects, close, save }: { session: Creativ
     <article className="card finish-panel">
       <h2>编辑记录</h2>
       <div className="two-column-form"><label>日期<input type="date" value={dateKey} onChange={(event) => setDateKey(event.target.value)} /></label><label>分钟<input type="number" min={type === '健身' ? 0 : 1} max="1440" value={minutes} onChange={(event) => setMinutes(Number(event.target.value))} /></label></div>
-      <label>类型<select value={type} onChange={(event) => setType(event.target.value as CreativeSession['type'])}>{[...CREATIVE_TYPES, '健身'].map((item) => <option key={item}>{item}</option>)}</select></label>
+      <ActivitySelect value={type} onChange={setType} includeInactive />
       {type !== '健身' && <label>项目<select value={projectId} onChange={(event) => setProjectId(event.target.value)}>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>}
       <label>推进了什么<textarea value={done} onChange={(event) => setDone(event.target.value)} /></label>
       <label>下一次从哪里继续<textarea value={nextAction} onChange={(event) => setNextAction(event.target.value)} /></label>
@@ -553,70 +557,8 @@ function EditSessionPanel({ session, projects, close, save }: { session: Creativ
   )
 }
 
-function inferPeriods(item: WeekPlanItem): DayPeriod[] {
-  if (Array.isArray(item.periods)) return item.periods
-  if (!item.start && !item.end) return []
-  const start = Number(item.start.slice(0, 2))
-  const end = Number(item.end.slice(0, 2))
-  const periods: DayPeriod[] = []
-  if (start < 12) periods.push('上午')
-  if (start < 18 && end > 12) periods.push('下午')
-  if (start >= 18 || end > 18) periods.push('晚上')
-  return periods
-}
-
-function normalizePlan(plan: WeekPlanItem[]): WeekPlanItem[] {
-  return plan.map((item) => ({ ...item, periods: inferPeriods(item), countsAsPlannedNode: item.type === '创作' }))
-}
-
 function PlanPage() {
-  const plan = useAppStore((state) => state.weekPlan)
-  const saveWeekPlan = useAppStore((state) => state.saveWeekPlan)
-  const [draft, setDraft] = useState(() => normalizePlan(plan))
-  const [selectedDay, setSelectedDay] = useState(0)
-  const normalized = normalizePlan(plan)
-  const changed = JSON.stringify(draft) !== JSON.stringify(normalized)
-  const selected = draft[selectedDay]
-
-  useEffect(() => setDraft(normalizePlan(plan)), [plan])
-
-  function updateSelected(update: Partial<WeekPlanItem>) {
-    setDraft((items) => items.map((item, index) => index === selectedDay ? { ...item, ...update } : item))
-  }
-
-  function chooseType(type: WeekPlanItem['type']) {
-    updateSelected({ type, countsAsPlannedNode: type === '创作', periods: type === '自由' ? [] : selected.periods })
-  }
-
-  function togglePeriod(period: DayPeriod) {
-    const periods = selected.periods.includes(period) ? selected.periods.filter((item) => item !== period) : [...selected.periods, period]
-    updateSelected({ periods })
-  }
-
-  return (
-    <PageFrame eyebrow="为热爱的事，先留出一片时间" title="本周计划" image="section-heroes/plan.webp">
-      <article className="card weekly-goal-card">
-        <p className="eyebrow">本周创作边界</p>
-        <h2>工作日 2 次连接 · 周末留出一天半</h2>
-        <p>工作日每次专注 1 小时，周末合计保留 12 小时；临时计划外创作也会如实计入实际节点。</p>
-      </article>
-      <article className="card weekly-planner">
-        <div className="week-calendar" aria-label="选择要设置的日期">
-          {draft.map((item, index) => {
-            const type = PLAN_TYPES.find((option) => option.value === item.type) ?? PLAN_TYPES[0]
-            return <button key={item.id} className={`calendar-day ${selectedDay === index ? 'selected' : ''}`} type="button" onClick={() => setSelectedDay(index)}><b>{item.dayLabel.slice(1)}</b><span>{planIcon(type.value, 'calendar-feather-icon')}</span><small>{type.label}</small></button>
-          })}
-        </div>
-        {selected && <div className="day-plan-editor">
-          <div><p className="eyebrow">{addDaysKey(selected.weekStart, selected.dayIndex)}</p><h2>设置{selected.dayLabel}</h2></div>
-          <fieldset><legend>这一天是什么日子？</legend><div className="plan-choice-grid">{PLAN_TYPES.map((option) => <button key={option.value} className={selected.type === option.value ? 'selected' : ''} type="button" onClick={() => chooseType(option.value)}><span>{planIcon(option.value, 'choice-feather-icon')}</span>{option.label}</button>)}</div></fieldset>
-          {selected.type !== '自由' && <fieldset><legend>大概安排在什么时候？可多选</legend><div className="period-choice-grid">{DAY_PERIODS.map((period) => <button key={period} className={selected.periods.includes(period) ? 'selected' : ''} type="button" onClick={() => togglePeriod(period)}>{period}</button>)}</div></fieldset>}
-          <p className="plan-hint">{selected.type === '创作' ? (selected.dayIndex < 5 ? '工作日创作连接：默认目标 1 小时。' : '周末创作：两天合计留出 12 小时，约一天半。') : '只标记大致时段，不要求按分钟执行。'}</p>
-        </div>}
-        <button className="primary-button save-week-button" type="button" disabled={!changed} onClick={() => void saveWeekPlan(draft)}>{changed ? '保存本周计划' : '本周计划已保存'}</button>
-      </article>
-    </PageFrame>
-  )
+  return <PageFrame eyebrow="为热爱的事，先留出一片时间" title="本周计划" image="section-heroes/plan.webp"><WeeklyPlanner /></PageFrame>
 }
 
 const REVIEW_PERIOD_COPY: Record<ReviewPeriodKind, { short: string; name: string; heroTitle: string; subtitle: string; starsHeading: string; rhythmHeading: string; journalHeading: string; donePrompt: string; nextPrompt: string }> = {
@@ -628,6 +570,7 @@ const REVIEW_PERIOD_COPY: Record<ReviewPeriodKind, { short: string; name: string
 }
 
 function ReviewPage() {
+  const goals = useAppStore((state) => state.goals)
   const projects = useAppStore((state) => state.projects)
   const sessions = useAppStore((state) => state.sessions)
   const weekPlan = useAppStore((state) => state.weekPlan)
@@ -643,12 +586,14 @@ function ReviewPage() {
   const [nextWeekGoal, setNextWeekGoal] = useState(periodKind === 'week' ? review?.nextWeekGoal ?? '' : storedPeriodReview?.nextGoal ?? '')
   const [saved, setSaved] = useState(false)
   const weekStart = getWeekStart(Date.now())
-  const weeklySummary = summarizeWeek(sessions, weekStart)
+  const goal = goalForWeek(goals, weekStart)
+  const weeklySummary = summarizeWeek(sessions, weekStart, goals)
   const periodSummary = summarizePeriod(sessions, period)
-  const creativeInPeriod = sessionsInPeriod(sessions, period).filter((session) => session.type !== '健身')
+  const creativeInPeriod = sessionsInPeriod(sessions, period).filter(isCreativeSession)
+  const otherInPeriod = sessionsInPeriod(sessions, period).filter((session) => !isCreativeSession(session) && session.durationMinutes > 0)
   const byType = groupMinutes(creativeInPeriod, (session) => session.type)
   const byProject = groupMinutes(creativeInPeriod, (session) => projects.find((project) => project.id === session.projectId)?.name ?? '未归属项目')
-  const streak = passingWeekStreak(sessions, weekStart)
+  const streak = passingWeekStreak(sessions, weekStart, goals)
   const easiestSlot = mostProductiveSlot(creativeInPeriod)
   const missedSlot = firstMissedCreativeSlot(weekPlan, weeklySummary.nodeDateKeys)
   const cumulative = summarizePeriod(sessions, { kind: 'year', start: '0000-01-01', end: '9999-12-31', key: 'all' })
@@ -675,15 +620,16 @@ function ReviewPage() {
       <nav className="review-period-tabs" aria-label="选择复盘周期">{(Object.keys(REVIEW_PERIOD_COPY) as ReviewPeriodKind[]).map((kind) => <button type="button" className={periodKind === kind ? 'active' : ''} key={kind} onClick={() => setPeriodKind(kind)}>{REVIEW_PERIOD_COPY[kind].short}</button>)}</nav>
       <section className={`review-achievement ${isWeekly && weeklySummary.passed ? 'passed' : ''} ${isWeekly ? '' : 'period-summary'}`}>
         <img src={reviewAsset('star.webp')} alt="" aria-hidden="true" />
-        <div><h2>{isWeekly ? (weeklySummary.passed ? '本周已达标' : '本周仍在生长') : `${copy.name}留下了 ${periodSummary.nodeCount} 个节点`}</h2><p>{isWeekly ? '4 个创作节点 ＋ 累计 14 小时' : `${period.start.replaceAll('-', '.')} — ${period.end.replaceAll('-', '.')}`}</p></div>
+        <div><h2>{isWeekly ? (weeklySummary.passed ? '本周已达标' : '本周仍在生长') : `${copy.name}留下了 ${periodSummary.nodeCount} 个节点`}</h2><p>{isWeekly ? `${goal.nodes} 个创作节点 ＋ 累计 ${formatMinutes(goal.minutes)}` : `${period.start.replaceAll('-', '.')} — ${period.end.replaceAll('-', '.')}`}</p></div>
         <strong>{streak > 0 ? `连续第 ${streak} 周` : '继续靠近'}</strong>
       </section>
       <section className="review-orbit-section" aria-labelledby="review-stars-heading">
         <h2 id="review-stars-heading">{copy.starsHeading}</h2>
-        <div className="review-orbit" aria-label={`${copy.name}四项统计`}><span className="review-watercolor-trail" aria-hidden="true" /><ReviewOrbitMetric className="orbit-one" image="creative-node.png" label="创作节点" value={isWeekly ? `${periodSummary.nodeCount} / 4` : `${periodSummary.nodeCount} 个`} /><ReviewOrbitMetric className="orbit-two" image="clock.webp" label="累计时长" value={formatMinutes(periodSummary.creativeMinutes)} /><ReviewOrbitMetric className="orbit-three" image="gym.webp" label="健身记录" value={`${periodSummary.gymCount} 次`} /><ReviewOrbitMetric className="orbit-four" image="star.webp" label="连续达标" value={`${streak} 周`} /></div>
+        <div className="review-orbit" aria-label={`${copy.name}四项统计`}><span className="review-watercolor-trail" aria-hidden="true" /><ReviewOrbitMetric className="orbit-one" image="creative-node.png" label="创作节点" value={isWeekly ? `${periodSummary.nodeCount} / ${goal.nodes}` : `${periodSummary.nodeCount} 个`} /><ReviewOrbitMetric className="orbit-two" image="clock.webp" label="累计时长" value={formatMinutes(periodSummary.creativeMinutes)} /><ReviewOrbitMetric className="orbit-three" image="gym.webp" label="健身记录" value={`${periodSummary.gymCount} 次`} /><ReviewOrbitMetric className="orbit-four" image="star.webp" label="连续达标" value={`${streak} 周`} /></div>
       </section>
-      <CumulativeReview summary={cumulative} achievedWeeks={countPassingWeeks(sessions)} longestStreak={longestPassingWeekStreak(sessions)} />
+      <CumulativeReview summary={cumulative} achievedWeeks={countPassingWeeks(sessions, goals)} longestStreak={longestPassingWeekStreak(sessions, goals)} />
       <ReviewTimeBreakdown items={byType} />
+      {otherInPeriod.length > 0 && <ReviewTimeBreakdown items={groupMinutes(otherInPeriod, (session) => session.type)} other />}
       <ReviewProjectBreakdown items={byProject} />
       <section className="review-rhythm" aria-labelledby="review-rhythm-heading"><h2 id="review-rhythm-heading">{copy.rhythmHeading}</h2><div className="review-rhythm-grid"><article><span>✦ 最容易进入状态</span><strong>{easiestSlot}</strong><img src={reviewAsset('comet.webp')} alt="" aria-hidden="true" /></article><article><span>✦ 最容易失约</span><strong>{missedSlot}</strong><img className="review-missed-icon" src={reviewAsset('moon-cloud.png')} alt="" aria-hidden="true" /></article></div></section>
       <section className="review-journal" aria-labelledby="review-journal-heading"><h2 id="review-journal-heading">{copy.journalHeading}</h2><div className="review-journal-paper"><img src={reviewAsset('book-clean.png')} alt="" aria-hidden="true" /><label><span>✦ {copy.donePrompt}</span><textarea value={done} placeholder={`写下${copy.name}真正向前推进的部分……`} onChange={(event) => { setDone(event.target.value); setSaved(false) }} /></label><label><span>✦ {copy.nextPrompt}</span><textarea value={nextWeekGoal} placeholder="不用很多，只写下一件最重要的事……" onChange={(event) => { setNextWeekGoal(event.target.value); setSaved(false) }} /></label><button className="primary-button review-save-button" type="button" onClick={() => void submitReview()}>{saved ? `${copy.name}已收好` : `保存${copy.name}复盘`}</button></div></section>
@@ -727,17 +673,19 @@ function ReviewActivityIcon({ label }: { label: string }) {
   return <FeatherIcon className="review-feather-icon" />
 }
 
-function ReviewTimeBreakdown({ items }: { items: Array<[string, number]> }) {
-  const visible = items.slice(0, 8)
+function ReviewTimeBreakdown({ items, other = false }: { items: Array<[string, number]>; other?: boolean }) {
+  const activities = useAppStore((state) => state.activities)
+  const headingId = other ? 'review-other-time-heading' : 'review-time-heading'
+  const visible = items
   const total = items.reduce((sum, [, minutes]) => sum + minutes, 0)
   return (
-    <section className="review-time-section" aria-labelledby="review-time-heading">
-      <div className="review-section-title"><h2 id="review-time-heading">时间去了哪里</h2><span>{formatMinutes(total)}</span></div>
+    <section className="review-time-section" aria-labelledby={headingId}>
+      <div className="review-section-title"><h2 id={headingId}>{other ? '其他活动时间' : '时间去了哪里'}</h2><span>{other ? '不计入目标 · ' : '计入目标 · '}{formatMinutes(total)}</span></div>
       {visible.length ? <div className="review-time-list">{visible.map(([label, minutes], index) => (
         <div className="review-time-row" key={label}>
-          <span className="review-time-icon" aria-hidden="true"><ReviewActivityIcon label={label} /></span>
+          <span className="review-time-icon" aria-hidden="true">{activityFor(label, activities) ? <CategoryIcon type={label} className="review-feather-icon" /> : <ReviewActivityIcon label={label} />}</span>
           <b>{label}</b>
-          <div className="review-time-track"><i style={{ width: `${Math.max(7, total ? minutes / total * 100 : 0)}%`, background: REVIEW_COLORS[index] }} /></div>
+          <div className="review-time-track"><i style={{ width: `${total ? minutes / total * 100 : 0}%`, background: REVIEW_COLORS[index % REVIEW_COLORS.length] }} /></div>
           <span>{formatMinutes(minutes)}</span>
         </div>
       ))}</div> : <p className="empty-copy">本周还没有创作记录，下一次连接会从这里亮起。</p>}
@@ -768,9 +716,9 @@ function ReviewProjectBreakdown({ items }: { items: Array<[string, number]> }) {
   )
 }
 
-function countPassingWeeks(sessions: CreativeSession[]): number {
+function countPassingWeeks(sessions: CreativeSession[], goals: import('./domain/model').GoalVersion[]): number {
   return [...new Set(sessions.map((session) => getWeekStartFromDateKey(session.dateKey)))]
-    .filter((week) => summarizeWeek(sessions, week).passed).length
+    .filter((week) => summarizeWeek(sessions, week, goals).passed).length
 }
 
 function mostProductiveSlot(sessions: CreativeSession[]): string {
@@ -789,7 +737,7 @@ function mostProductiveSlot(sessions: CreativeSession[]): string {
 
 function firstMissedCreativeSlot(plan: WeekPlanItem[], completedDateKeys: string[]): string {
   const completed = new Set(completedDateKeys)
-  const missed = plan.find((item) => item.type === '创作' && !completed.has(weekDateKey(item)))
+  const missed = plan.find((item) => item.countsAsPlannedNode && weekDateKey(item) < toDateKey(Date.now()) && !completed.has(weekDateKey(item)))
   if (!missed) return '没有失约'
   return `${missed.dayLabel}${missed.periods[0] ?? ''}`
 }
