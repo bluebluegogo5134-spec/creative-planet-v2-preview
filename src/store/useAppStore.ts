@@ -17,6 +17,8 @@ import {
 } from '../domain/timer'
 import { bootstrapDatabase, ensureWeekPlan } from '../data/bootstrap'
 import { db } from '../data/db'
+import { DEFAULT_ACTIVITIES, activityFor, resolveSession } from '../domain/customization'
+import type { ActivityDefinition, GoalVersion } from '../domain/model'
 
 interface FinishInput {
   done: string
@@ -43,6 +45,11 @@ interface UpdateSessionInput {
 }
 
 interface AppStore {
+  activities: ActivityDefinition[]
+  goals: GoalVersion[]
+  saveActivities: (activities: ActivityDefinition[]) => Promise<void>
+  saveGoal: (goal: GoalVersion) => Promise<void>
+  previousWeekPlan: () => Promise<WeekPlanItem[]>
   ready: boolean
   busy: boolean
   error: string | null
@@ -103,14 +110,18 @@ export const useAppStore = create<AppStore>((set, get) => {
         appState<TimerState>('activeTimer', { status: 'idle' })
       ])
     const activeProjects = projects.filter((project) => project.status === 'active')
+    const activities = await appState<ActivityDefinition[]>('activities', DEFAULT_ACTIVITIES)
+    const goals = await appState<GoalVersion[]>('goals', [])
     const safeCurrent = activeProjects.some((project) => project.id === currentProjectId)
       ? currentProjectId
       : activeProjects[0]?.id ?? ''
     if (safeCurrent !== currentProjectId) await saveAppState('currentProjectId', safeCurrent)
     set({
       projects,
-      sessions,
-      weekPlan,
+      activities,
+      goals,
+      sessions: sessions.map((session) => resolveSession(session, activities)),
+      weekPlan: weekPlan.map((item) => ({ ...item, type: activities.find((activity) => activity.id === item.activityId)?.name ?? item.type })),
       weekReview: weekReview ?? null,
       periodReviews,
       currentProjectId: safeCurrent,
@@ -133,6 +144,35 @@ export const useAppStore = create<AppStore>((set, get) => {
   }
 
   return {
+    activities: DEFAULT_ACTIVITIES,
+    goals: [],
+    saveActivities: async (activities) => run(async () => {
+      if (!activities.some((item) => item.active)) throw new Error('至少保留一种可用类型')
+      const names = activities.map((item) => item.name.trim())
+      if (names.some((name) => !name || name.length > 16) || new Set(names).size !== names.length) throw new Error('类型名称需唯一，长度为 1–16 字')
+      // Freeze legacy classification before any definition is renamed or changed.
+      const old = get().activities
+      const sessions = await db.sessions.toArray()
+      await db.transaction('rw', [db.sessions, db.weekPlans, db.appState], async () => {
+        await db.sessions.bulkPut(sessions.map((session) => ({ ...session,
+          activityId: session.activityId ?? old.find((item) => item.name === session.type)?.id,
+          countsAsGoal: session.countsAsGoal ?? session.type !== '健身' })))
+        const plans = await db.weekPlans.toArray()
+        await db.weekPlans.bulkPut(plans.map((item) => ({ ...item, activityId: item.activityId ?? old.find((activity) => activity.name === item.type)?.id })))
+        await saveAppState('activities', activities.map((item) => ({ ...item, name: item.name.trim() })))
+      })
+    }),
+    saveGoal: async (goal) => run(async () => {
+      if (goal.effectiveWeek < getWeekStart(Date.now()) || getWeekStartFromDateKey(goal.effectiveWeek) !== goal.effectiveWeek) throw new Error('目标只能从本周或未来的周一生效')
+      if (!Number.isInteger(goal.nodes) || goal.nodes < 1 || goal.nodes > 7 || !Number.isFinite(goal.minutes) || goal.minutes < 30 || goal.minutes > 10080) throw new Error('请输入 1–7 个节点和有效时长')
+      const goals = get().goals.filter((item) => item.effectiveWeek !== goal.effectiveWeek)
+      await saveAppState('goals', [...goals, goal])
+    }),
+    previousWeekPlan: async () => {
+      const previous = new Date(`${getWeekStart(Date.now())}T00:00:00Z`)
+      previous.setUTCDate(previous.getUTCDate() - 7)
+      return db.weekPlans.where('weekStart').equals(previous.toISOString().slice(0, 10)).sortBy('dayIndex')
+    },
     ready: false,
     busy: false,
     error: null,
@@ -223,7 +263,9 @@ export const useAppStore = create<AppStore>((set, get) => {
       run(async () => {
         if (get().activeTimer.status !== 'idle') throw new Error('已有一次创作正在进行')
         const timer = startTimerState({ projectId, type, goal }, Date.now(), newId('timer'))
-        await saveAppState('activeTimer', timer)
+        const activity = activityFor(type, get().activities)
+        if (!activity?.active) throw new Error('请选择可用的活动类型')
+        await saveAppState('activeTimer', { ...timer, activityId: activity.id, countsAsGoal: activity.countsAsGoal })
       }),
 
     pauseTimer: async () =>
@@ -250,6 +292,8 @@ export const useAppStore = create<AppStore>((set, get) => {
           id: newId('session'),
           projectId: timer.projectId,
           type: timer.type,
+          activityId: timer.activityId,
+          countsAsGoal: timer.countsAsGoal,
           goal: timer.goal,
           done: input.done.trim(),
           nextAction: input.nextAction.trim(),
@@ -286,10 +330,14 @@ export const useAppStore = create<AppStore>((set, get) => {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(input.dateKey)) throw new Error('日期格式不正确')
         const now = Date.now()
         const endedAt = Date.parse(`${input.dateKey}T12:00:00+08:00`)
+        const activity = activityFor(input.type, get().activities)
+        if (!activity?.active) throw new Error('请选择可用的活动类型')
         await db.sessions.add({
           id: newId('manual-session'),
           projectId: input.type === '健身' ? null : input.projectId,
           type: input.type,
+          activityId: activity.id,
+          countsAsGoal: activity.countsAsGoal,
           goal: '',
           done: input.done.trim(),
           nextAction: '',
@@ -315,10 +363,14 @@ export const useAppStore = create<AppStore>((set, get) => {
         const endedAt = input.dateKey === existing.dateKey
           ? existing.endedAt
           : Date.parse(`${input.dateKey}T12:00:00+08:00`)
+        const activity = activityFor(input.type, get().activities)
+        const sameActivity = activity?.id === (existing.activityId ?? `builtin:${existing.type}`)
         await db.sessions.put({
           ...existing,
           projectId: input.type === '健身' ? null : input.projectId,
           type: input.type,
+          activityId: activity?.id ?? existing.activityId,
+          countsAsGoal: sameActivity ? (existing.countsAsGoal ?? existing.type !== '健身') : (activity?.countsAsGoal ?? input.type !== '健身'),
           done: input.done.trim(),
           nextAction: input.nextAction.trim(),
           mood: input.mood.trim(),
@@ -339,7 +391,13 @@ export const useAppStore = create<AppStore>((set, get) => {
     saveWeekPlan: async (items) =>
       run(async () => {
         const updatedAt = Date.now()
-        await db.weekPlans.bulkPut(items.map((item) => ({ ...item, updatedAt })))
+        const week = getWeekStart(updatedAt)
+        if (items.some((item) => item.weekStart !== week || item.dayIndex < 0 || item.dayIndex > 6)) throw new Error('计划日期不正确')
+        await db.transaction('rw', [db.weekPlans, db.appState], async () => {
+          await db.weekPlans.where('weekStart').equals(week).delete()
+          await db.weekPlans.bulkPut(items.map((item) => ({ ...item, updatedAt })))
+          await saveAppState(`planSaved:${week}`, true)
+        })
       }),
 
     saveReview: async (done, nextWeekGoal) =>

@@ -1,13 +1,16 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig({
-  base: '/creative-planet-v2-preview/',
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, '.', '')
+  return {
+  base: env.VITE_BASE_PATH || '/creative-planet-v2-preview/',
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      disable: env.VITE_CUSTOM_PREVIEW === 'true',
       includeAssets: ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'assets/*.jpg'],
       manifest: {
         id: './',
@@ -31,4 +34,5 @@ export default defineConfig({
       }
     })
   ]
+  }
 })

@@ -29,7 +29,7 @@ function text(value: unknown, fallback = ''): string {
 
 function legacyType(value: unknown): ActivityType {
   if (value === '健身') return '健身'
-  return CREATIVE_TYPES.includes(value as CreativeType) ? (value as CreativeType) : '其他'
+  return (CREATIVE_TYPES as readonly string[]).includes(value as string) ? (value as CreativeType) : '其他'
 }
 
 function readLegacy(): Record<string, unknown> | null {
@@ -148,6 +148,7 @@ function migrateTimer(legacy: Record<string, unknown>): TimerState {
 }
 
 export async function ensureWeekPlan(weekStart: string, now: number): Promise<void> {
+  if ((await db.appState.get(`planSaved:${weekStart}`))?.value) return
   if ((await db.weekPlans.where('weekStart').equals(weekStart).count()) > 0) return
   await db.weekPlans.bulkPut(createDefaultWeekPlan(weekStart, now))
 }

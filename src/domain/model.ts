@@ -10,9 +10,21 @@ export const CREATIVE_TYPES = [
   '其他'
 ] as const
 
-export type CreativeType = (typeof CREATIVE_TYPES)[number]
-export type ActivityType = CreativeType | '健身'
-export type PlanType = '创作' | '健身' | '自由' | '学习'
+export type CreativeType = string
+export type ActivityType = string
+export type PlanType = string
+export interface ActivityDefinition {
+  id: string
+  name: string
+  icon: 'feather' | 'gym' | 'book' | 'star'
+  countsAsGoal: boolean
+  active: boolean
+}
+export interface GoalVersion {
+  effectiveWeek: string
+  nodes: number
+  minutes: number
+}
 export type DayPeriod = '上午' | '下午' | '晚上'
 export type ProjectStatus = 'active' | 'archived'
 
@@ -28,6 +40,8 @@ export interface Project {
 }
 
 export interface CreativeSession {
+  activityId?: string
+  countsAsGoal?: boolean
   id: string
   projectId: string | null
   type: ActivityType
@@ -46,6 +60,8 @@ export interface CreativeSession {
 }
 
 interface TimerDetails {
+  activityId?: string
+  countsAsGoal?: boolean
   timerId: string
   projectId: string
   type: CreativeType
@@ -60,6 +76,8 @@ export type TimerState =
   | (TimerDetails & { status: 'paused'; pausedAt: number })
 
 export interface WeekPlanItem {
+  activityId?: string
+  projectId?: string | null
   id: string
   weekStart: string
   dayIndex: number
