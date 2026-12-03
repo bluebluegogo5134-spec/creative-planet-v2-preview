@@ -3,11 +3,17 @@ import { addDaysKey, getWeekStart, getWeekStartFromDateKey, toDateKey } from './
 import { CREATIVE_TYPES, type CreativeSession, type DayPeriod, type Project, type WeekPlanItem } from './domain/model'
 import { getElapsedMs } from './domain/timer'
 import { summarizeWeek, WEEKLY_MINUTE_GOAL, WEEKLY_NODE_GOAL } from './domain/weekly'
-import { automaticReviewKind, getReviewPeriod, longestPassingWeekStreak, passingWeekStreak, sessionsInPeriod, summarizePeriod, type ReviewPeriodKind } from './domain/review'
+import { automaticReviewKind, getReviewPeriod, longestPassingWeekStreak, passingWeekStreak, previousReviewPeriod, sessionsInPeriod, summarizePeriod, type ReviewPeriodKind } from './domain/review'
 import { weekDateKey } from './data/defaults'
 import { createBackup, restoreBackup } from './data/backup'
 import { useAppStore } from './store/useAppStore'
 import homeHero from '../assets/home-hero-warm.webp'
+import logInkWidths from './assets/review-logbook/hero-ink-widths.json'
+import logInkTrajectory from './assets/review-logbook/hero-ink-trajectory.webp?inline'
+import logInkTime from './assets/review-logbook/hero-ink-time.webp?inline'
+import logInkPilot from './assets/review-logbook/hero-ink-pilot.webp?inline'
+import logInkReflection from './assets/review-logbook/hero-ink-reflection.webp?inline'
+import logInkNext from './assets/review-logbook/hero-ink-next.webp?inline'
 
 type Page = 'home' | 'projects' | 'session' | 'plan' | 'review'
 
@@ -16,7 +22,7 @@ const NAV: Array<{ id: Page; label: string }> = [
   { id: 'projects', label: '项目' },
   { id: 'session', label: '建立连接' },
   { id: 'plan', label: '计划' },
-  { id: 'review', label: '复盘' }
+  { id: 'review', label: '航行日志' }
 ]
 
 const reviewAsset = (name: string) => `${import.meta.env.BASE_URL}assets/review/${name}?v=6`
@@ -619,12 +625,12 @@ function PlanPage() {
   )
 }
 
-const REVIEW_PERIOD_COPY: Record<ReviewPeriodKind, { short: string; name: string; subtitle: string; starsHeading: string; rhythmHeading: string; journalHeading: string; donePrompt: string; nextPrompt: string }> = {
-  week: { short: '周', name: '本周', subtitle: '回头看见走过的星光', starsHeading: '这一周留下的星光', rhythmHeading: '这一周的创作节律', journalHeading: '把这一周写进星球日记', donePrompt: '这周我做成了什么', nextPrompt: '下周最重要的一个作品增量' },
-  month: { short: '月', name: '本月', subtitle: '把散落的日子连成星座', starsHeading: '这个月汇聚的星光', rhythmHeading: '这个月的创作节律', journalHeading: '把这个月写进星球日记', donePrompt: '这个月我完成了什么', nextPrompt: '下个月最重要的作品增量' },
-  quarter: { short: '季', name: '本季度', subtitle: '看见作品生长的方向', starsHeading: '这个季度汇聚的星光', rhythmHeading: '这个季度的创作节律', journalHeading: '把这个季度写进星球日记', donePrompt: '这个季度我完成了什么', nextPrompt: '下个季度最重要的作品增量' },
-  half: { short: '半年', name: '这半年', subtitle: '在更长的时间里看见自己', starsHeading: '这半年汇聚的星光', rhythmHeading: '这半年的创作节律', journalHeading: '把这半年写进星球日记', donePrompt: '这半年我完成了什么', nextPrompt: '下半年最重要的作品增量' },
-  year: { short: '年', name: '今年', subtitle: '为这一年的坚持命名', starsHeading: '这一年汇聚的星光', rhythmHeading: '这一年的创作节律', journalHeading: '把这一年写进星球日记', donePrompt: '这一年我完成了什么', nextPrompt: '明年最重要的作品增量' }
+const REVIEW_PERIOD_COPY: Record<ReviewPeriodKind, { short: string; name: string; subtitle: string; rhythmHeading: string; nextPrompt: string }> = {
+  week: { short: '周', name: '本周', subtitle: '回头看见走过的星光', rhythmHeading: '这一周的创作节律', nextPrompt: '下周，想把哪件作品往前推一步？' },
+  month: { short: '月', name: '本月', subtitle: '把散落的日子连成星座', rhythmHeading: '这个月的创作节律', nextPrompt: '下个月，想把哪件作品往前推一步？' },
+  quarter: { short: '季', name: '本季度', subtitle: '看见作品生长的方向', rhythmHeading: '这个季度的创作节律', nextPrompt: '下个季度，想把哪件作品往前推一步？' },
+  half: { short: '半年', name: '这半年', subtitle: '在更长的时间里看见自己', rhythmHeading: '这半年的创作节律', nextPrompt: '下半年，想把哪件作品往前推一步？' },
+  year: { short: '年', name: '今年', subtitle: '为这一年的坚持命名', rhythmHeading: '这一年的创作节律', nextPrompt: '明年，想把哪件作品往前推一步？' }
 }
 
 function ReviewPage() {
@@ -632,6 +638,7 @@ function ReviewPage() {
   const sessions = useAppStore((state) => state.sessions)
   const weekPlan = useAppStore((state) => state.weekPlan)
   const review = useAppStore((state) => state.weekReview)
+  const previousWeekReview = useAppStore((state) => state.previousWeekReview)
   const periodReviews = useAppStore((state) => state.periodReviews)
   const saveReview = useAppStore((state) => state.saveReview)
   const savePeriodReview = useAppStore((state) => state.savePeriodReview)
@@ -645,7 +652,9 @@ function ReviewPage() {
   const weekStart = getWeekStart(Date.now())
   const weeklySummary = summarizeWeek(sessions, weekStart)
   const periodSummary = summarizePeriod(sessions, period)
-  const creativeInPeriod = sessionsInPeriod(sessions, period).filter((session) => session.type !== '健身')
+  const allInPeriod = sessionsInPeriod(sessions, period)
+  const creativeInPeriod = allInPeriod.filter((session) => session.type !== '健身')
+  const recentInPeriod = [...creativeInPeriod].sort((a, b) => b.endedAt - a.endedAt).slice(0, 3)
   const byType = groupMinutes(creativeInPeriod, (session) => session.type)
   const byProject = groupMinutes(creativeInPeriod, (session) => projects.find((project) => project.id === session.projectId)?.name ?? '未归属项目')
   const streak = passingWeekStreak(sessions, weekStart)
@@ -654,6 +663,10 @@ function ReviewPage() {
   const cumulative = summarizePeriod(sessions, { kind: 'year', start: '0000-01-01', end: '9999-12-31', key: 'all' })
   const copy = REVIEW_PERIOD_COPY[periodKind]
   const isWeekly = periodKind === 'week'
+  const previousPeriod = previousReviewPeriod(period)
+  const previousGoal = (isWeekly
+    ? previousWeekReview?.nextWeekGoal
+    : periodReviews[previousPeriod.key]?.nextGoal)?.trim()
 
   useEffect(() => {
     setDone(periodKind === 'week' ? review?.done ?? '' : storedPeriodReview?.done ?? '')
@@ -671,25 +684,124 @@ function ReviewPage() {
     <header className={`review-hero-v2 log-period-${periodKind}`} style={{ backgroundImage: `url("${reviewAsset('review-hero-v2.webp')}")` }}>
       <div className="review-hero-copy"><h1 className="review-hero-title">航行日志</h1><p className="review-hero-subtitle">{copy.subtitle}</p><span className="review-hero-divider" aria-hidden="true">✦</span><blockquote>“你为热爱的事，<br />悄悄坚持着，<br />世界会记得。”</blockquote></div>
     </header>
-    <section className="review-page-stack">
-      <nav className="review-period-tabs" aria-label="选择复盘周期">{(Object.keys(REVIEW_PERIOD_COPY) as ReviewPeriodKind[]).map((kind) => <button type="button" className={periodKind === kind ? 'active' : ''} key={kind} onClick={() => setPeriodKind(kind)}>{REVIEW_PERIOD_COPY[kind].short}</button>)}</nav>
-      <section className={`review-achievement ${isWeekly && weeklySummary.passed ? 'passed' : ''} ${isWeekly ? '' : 'period-summary'}`}>
-        <img src={reviewAsset('star.webp')} alt="" aria-hidden="true" />
-        <div><h2>{isWeekly ? (weeklySummary.passed ? '本周已达标' : '本周仍在生长') : `${copy.name}留下了 ${periodSummary.nodeCount} 个节点`}</h2><p>{isWeekly ? '4 个创作节点 ＋ 累计 14 小时' : `${period.start.replaceAll('-', '.')} — ${period.end.replaceAll('-', '.')}`}</p></div>
-        <strong>{streak > 0 ? `连续第 ${streak} 周` : '继续靠近'}</strong>
-      </section>
-      <section className="review-orbit-section" aria-labelledby="review-stars-heading">
-        <h2 id="review-stars-heading">{copy.starsHeading}</h2>
-        <div className="review-orbit" aria-label={`${copy.name}四项统计`}><span className="review-watercolor-trail" aria-hidden="true" /><ReviewOrbitMetric className="orbit-one" image="creative-node.png" label="创作节点" value={isWeekly ? `${periodSummary.nodeCount} / 4` : `${periodSummary.nodeCount} 个`} /><ReviewOrbitMetric className="orbit-two" image="clock.webp" label="累计时长" value={formatMinutes(periodSummary.creativeMinutes)} /><ReviewOrbitMetric className="orbit-three" image="gym.webp" label="健身记录" value={`${periodSummary.gymCount} 次`} /><ReviewOrbitMetric className="orbit-four" image="star.webp" label="连续达标" value={`${streak} 周`} /></div>
-      </section>
-      <CumulativeReview summary={cumulative} achievedWeeks={countPassingWeeks(sessions)} longestStreak={longestPassingWeekStreak(sessions)} />
-      <ReviewTimeBreakdown items={byType} />
-      <ReviewProjectBreakdown items={byProject} />
-      <section className="review-rhythm" aria-labelledby="review-rhythm-heading"><h2 id="review-rhythm-heading">{copy.rhythmHeading}</h2><div className="review-rhythm-grid"><article><span>✦ 最容易进入状态</span><strong>{easiestSlot}</strong><img src={reviewAsset('comet.webp')} alt="" aria-hidden="true" /></article><article><span>✦ 最容易失约</span><strong>{missedSlot}</strong><img className="review-missed-icon" src={reviewAsset('moon-cloud.png')} alt="" aria-hidden="true" /></article></div></section>
-      <section className="review-journal" aria-labelledby="review-journal-heading"><h2 id="review-journal-heading">{copy.journalHeading}</h2><div className="review-journal-paper"><img src={reviewAsset('book-clean.png')} alt="" aria-hidden="true" /><label><span>✦ {copy.donePrompt}</span><textarea value={done} placeholder={`写下${copy.name}真正向前推进的部分……`} onChange={(event) => { setDone(event.target.value); setSaved(false) }} /></label><label><span>✦ {copy.nextPrompt}</span><textarea value={nextWeekGoal} placeholder="不用很多，只写下一件最重要的事……" onChange={(event) => { setNextWeekGoal(event.target.value); setSaved(false) }} /></label><button className="primary-button review-save-button" type="button" onClick={() => void submitReview()}>{saved ? `${copy.name}已收好` : `保存${copy.name}复盘`}</button></div></section>
+    <section className="review-page-stack review-logbook">
+      <nav className="review-period-tabs" aria-label="选择日志周期">
+        {(Object.keys(REVIEW_PERIOD_COPY) as ReviewPeriodKind[]).map((kind) => (
+          <button type="button" className={periodKind === kind ? 'active' : ''} aria-pressed={periodKind === kind} key={kind} onClick={() => setPeriodKind(kind)}>
+            {REVIEW_PERIOD_COPY[kind].short}
+          </button>
+        ))}
+      </nav>
+      <div className="log-folio">
+        <span>创作星球 · 航行档案</span>
+        <span aria-label={`航行日期 ${period.start} 至 ${period.end}`}>
+          <time dateTime={period.start}>{period.start.slice(5).replace('-', '.')}</time>
+          {' 至 '}
+          <time dateTime={period.end}>{period.end.slice(5).replace('-', '.')}</time>
+        </span>
+      </div>
+
+      {previousGoal && <aside className="log-carry-note" aria-label="上次定的航向">
+        <h2>上次定的航向</h2>
+        <p>{previousGoal}</p>
+      </aside>}
+
+      <LogChapter number="01" title="本期航迹" id="log-trajectory">
+        <div className="log-trajectory">
+          <section className={`review-achievement ${isWeekly && weeklySummary.passed ? 'passed' : ''} ${isWeekly ? '' : 'period-summary'}`}>
+            <img src={reviewAsset('star.webp')} alt="" aria-hidden="true" />
+            <div>
+              <h3>{isWeekly ? (weeklySummary.passed ? '本周已达标' : '本周仍在生长') : `${copy.name}留下了 ${periodSummary.nodeCount} 个节点`}</h3>
+              {isWeekly && <p>本周目标：4 个创作节点 ＋ 14 小时</p>}
+            </div>
+            <strong>{streak > 0 ? `连续第 ${streak} 周` : '继续靠近'}</strong>
+          </section>
+          <div className="review-orbit" aria-label={`${copy.name}四项统计`}>
+            <span className="review-watercolor-trail" aria-hidden="true" />
+            <ReviewOrbitMetric className="orbit-one" image="creative-node.png" label="创作节点" value={isWeekly ? `${periodSummary.nodeCount} / 4` : `${periodSummary.nodeCount} 个`} />
+            <ReviewOrbitMetric className="orbit-two" image="clock.webp" label="累计时长" value={formatMinutes(periodSummary.creativeMinutes)} />
+            <ReviewOrbitMetric className="orbit-three" image="gym.webp" label="健身记录" value={`${periodSummary.gymCount} 次`} />
+            <ReviewOrbitMetric className="orbit-four" image="star.webp" label="连续达标" value={`${streak} 周`} />
+          </div>
+        </div>
+      </LogChapter>
+
+      <LogChapter number="02" title="时间花在哪儿" id="log-map">
+        <div className="log-map-paper">
+          <ReviewTimeBreakdown items={byType} />
+          <ReviewProjectBreakdown items={byProject} />
+        </div>
+      </LogChapter>
+
+      <LogChapter number="03" title="飞行员手记" id="log-journal">
+        <section className="review-journal" aria-label="记下这段航程">
+          <div className="review-journal-paper">
+            <label>
+              <span className="log-prompt"><LogInk text="这一路，我留下了什么？" /></span>
+              <GrowingLogField value={done} placeholder={`写下${copy.name}真正向前推进的部分……`} onChange={(value) => { setDone(value); setSaved(false) }} />
+            </label>
+            <label className="log-next-note">
+              <span className="log-prompt"><LogInk text="下一站" /></span>
+              <GrowingLogField value={nextWeekGoal} placeholder={copy.nextPrompt} onChange={(value) => { setNextWeekGoal(value); setSaved(false) }} />
+            </label>
+            <div className="log-journal-footer">
+              <button className="primary-button review-save-button" type="button" onClick={() => void submitReview()}>{saved ? `${copy.name}已收好` : `保存${copy.name}日志`}</button>
+              <img src={reviewAsset('book-clean.png')} alt="" aria-hidden="true" />
+            </div>
+          </div>
+        </section>
+        <section className="review-rhythm" aria-labelledby="review-rhythm-heading">
+          <h3 id="review-rhythm-heading">{copy.rhythmHeading}</h3>
+          <div className="review-rhythm-grid">
+            <article><span>✦ 最容易进入状态</span><strong>{easiestSlot}</strong><img src={reviewAsset('comet.webp')} alt="" aria-hidden="true" /></article>
+            <article><span>✦ 最容易失约</span><strong>{missedSlot}</strong><img className="review-missed-icon" src={reviewAsset('moon-cloud.png')} alt="" aria-hidden="true" /></article>
+          </div>
+        </section>
+        <details className="log-fold log-recent">
+          <summary>近期创作记录</summary>
+          {recentInPeriod.length ? recentInPeriod.map((session) => <SessionLine key={session.id} session={session} projects={projects} />)
+            : <p className="empty-copy">这段航程还没有创作记录。</p>}
+        </details>
+      </LogChapter>
+
+      <details className="log-fold log-archive">
+        <summary>展开累计星图</summary>
+        <CumulativeReview summary={cumulative} achievedWeeks={countPassingWeeks(sessions)} longestStreak={longestPassingWeekStreak(sessions)} />
+      </details>
       <section className="review-data-section" aria-label="数据安全与备份"><DataSafetyCard /></section>
     </section>
   </>
+}
+
+function GrowingLogField({ value, placeholder, onChange }: { value: string; placeholder: string; onChange: (value: string) => void }) {
+  return <span className="log-grow">
+    <span className="log-grow-measure" aria-hidden="true">{value || placeholder}{'\u200b'}</span>
+    <textarea value={value} placeholder={placeholder} rows={1} onChange={(event) => onChange(event.target.value)} />
+  </span>
+}
+
+const LOG_INK = {
+  '本期航迹': { src: logInkTrajectory, width: logInkWidths.trajectory },
+  '时间花在哪儿': { src: logInkTime, width: logInkWidths.time },
+  '飞行员手记': { src: logInkPilot, width: logInkWidths.pilot },
+  '这一路，我留下了什么？': { src: logInkReflection, width: logInkWidths.reflection },
+  '下一站': { src: logInkNext, width: logInkWidths.next }
+}
+type LogInkPhrase = keyof typeof LOG_INK
+
+function LogInk({ text }: { text: LogInkPhrase }) {
+  const { src, width } = LOG_INK[text]
+  return <>
+    <span className="log-ink-text">{text}</span>
+    <img className="log-ink-art" src={src} width={width} height={100} alt="" aria-hidden="true" />
+  </>
+}
+
+function LogChapter({ number, title, id, children }: { number: string; title: LogInkPhrase; id: string; children: ReactNode }) {
+  return <section className="log-chapter" aria-labelledby={id}>
+    <h2 className="log-mark" id={id}><span className="log-number" aria-hidden="true">{number}</span><LogInk text={title} /></h2>
+    {children}
+  </section>
 }
 
 function CumulativeReview({ summary, achievedWeeks, longestStreak }: { summary: ReturnType<typeof summarizePeriod>; achievedWeeks: number; longestStreak: number }) {
@@ -732,7 +844,7 @@ function ReviewTimeBreakdown({ items }: { items: Array<[string, number]> }) {
   const total = items.reduce((sum, [, minutes]) => sum + minutes, 0)
   return (
     <section className="review-time-section" aria-labelledby="review-time-heading">
-      <div className="review-section-title"><h2 id="review-time-heading">时间去了哪里</h2><span>{formatMinutes(total)}</span></div>
+      <div className="review-section-title"><h3 id="review-time-heading">各类创作时长</h3><span>{formatMinutes(total)}</span></div>
       {visible.length ? <div className="review-time-list">{visible.map(([label, minutes], index) => (
         <div className="review-time-row" key={label}>
           <span className="review-time-icon" aria-hidden="true"><ReviewActivityIcon label={label} /></span>
@@ -740,7 +852,7 @@ function ReviewTimeBreakdown({ items }: { items: Array<[string, number]> }) {
           <div className="review-time-track"><i style={{ width: `${Math.max(7, total ? minutes / total * 100 : 0)}%`, background: REVIEW_COLORS[index] }} /></div>
           <span>{formatMinutes(minutes)}</span>
         </div>
-      ))}</div> : <p className="empty-copy">本周还没有创作记录，下一次连接会从这里亮起。</p>}
+      ))}</div> : <p className="empty-copy">这段航程还没有创作记录。</p>}
     </section>
   )
 }
@@ -757,7 +869,7 @@ function ReviewProjectBreakdown({ items }: { items: Array<[string, number]> }) {
   const ringBackground = segments.length ? `conic-gradient(${segments.join(', ')})` : 'conic-gradient(#dce8f1 0 100%)'
   return (
     <section className="review-project-section" aria-labelledby="review-project-heading">
-      <div className="review-section-title"><h2 id="review-project-heading">项目投入</h2><span>按专注时长</span></div>
+      <div className="review-section-title"><h3 id="review-project-heading">项目投入</h3><span>按专注时长</span></div>
       <div className="review-project-content">
         <div className="review-project-ring" style={{ background: ringBackground }}><img src={reviewAsset('planet.webp')} alt="" aria-hidden="true" /></div>
         {visible.length ? <div className="review-project-legend">{visible.map(([label, minutes], index) => (

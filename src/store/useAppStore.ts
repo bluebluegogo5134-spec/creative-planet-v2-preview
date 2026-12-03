@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { getWeekStart, getWeekStartFromDateKey, toDateKey } from '../domain/date'
+import { previousReviewPeriod, getReviewPeriod } from '../domain/review'
 import type {
   CreativeSession,
   CreativeType,
@@ -50,6 +51,7 @@ interface AppStore {
   sessions: CreativeSession[]
   weekPlan: WeekPlanItem[]
   weekReview: WeekReview | null
+  previousWeekReview: WeekReview | null
   periodReviews: Record<string, PeriodReview>
   currentProjectId: string
   activeTimer: TimerState
@@ -92,12 +94,13 @@ export const useAppStore = create<AppStore>((set, get) => {
     const now = Date.now()
     const weekStart = getWeekStart(now)
     await ensureWeekPlan(weekStart, now)
-    const [projects, sessions, weekPlan, weekReview, periodReviews, currentProjectId, activeTimer] =
+    const [projects, sessions, weekPlan, weekReview, previousWeekReview, periodReviews, currentProjectId, activeTimer] =
       await Promise.all([
         db.projects.orderBy('updatedAt').reverse().toArray(),
         db.sessions.orderBy('endedAt').reverse().toArray(),
         db.weekPlans.where('weekStart').equals(weekStart).sortBy('dayIndex'),
         db.weekReviews.get(weekStart),
+        db.weekReviews.get(previousReviewPeriod(getReviewPeriod('week', weekStart)).start),
         appState<Record<string, PeriodReview>>('periodReviews', {}),
         appState('currentProjectId', ''),
         appState<TimerState>('activeTimer', { status: 'idle' })
@@ -112,6 +115,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       sessions,
       weekPlan,
       weekReview: weekReview ?? null,
+      previousWeekReview: previousWeekReview ?? null,
       periodReviews,
       currentProjectId: safeCurrent,
       activeTimer,
@@ -140,6 +144,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     sessions: [],
     weekPlan: [],
     weekReview: null,
+    previousWeekReview: null,
     periodReviews: {},
     currentProjectId: '',
     activeTimer: { status: 'idle' },

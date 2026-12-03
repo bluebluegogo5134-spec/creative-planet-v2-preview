@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CreativeSession } from './model'
-import { automaticReviewKind, getReviewPeriod, passingWeekStreak, summarizePeriod } from './review'
+import { automaticReviewKind, getReviewPeriod, passingWeekStreak, previousReviewPeriod, summarizePeriod, type ReviewPeriodKind } from './review'
 
 function session(dateKey: string, minutes = 210, type: CreativeSession['type'] = '写作'): CreativeSession {
   return { id: `${dateKey}-${type}-${minutes}-${Math.random()}`, projectId: 'p1', type, goal: '', done: '', nextAction: '', mood: '', startedAt: 0, endedAt: 0, durationMinutes: minutes, dateKey, weekStart: '', source: 'manual', createdAt: 0, updatedAt: 0 }
@@ -18,6 +18,20 @@ describe('review periods and streaks', () => {
     expect(automaticReviewKind('2026-06-30')).toBe('half')
     expect(automaticReviewKind('2026-12-31')).toBe('year')
     expect(automaticReviewKind('2026-09-28')).toBe('week')
+  })
+
+  it.each<[ReviewPeriodKind, string, string]>([
+    ['week', '2027-01-05', 'week:2026-12-28'],
+    ['month', '2027-01-05', 'month:2026-12'],
+    ['quarter', '2027-01-05', 'quarter:2026-Q4'],
+    ['half', '2027-01-05', 'half:2026-H2'],
+    ['year', '2027-01-05', 'year:2026'],
+    ['month', '2028-03-03', 'month:2028-02']
+  ])('finds the immediately preceding %s without switching granularity', (kind, date, key) => {
+    const current = getReviewPeriod(kind, date)
+    const previous = previousReviewPeriod(current)
+    expect(previous.key).toBe(key)
+    expect(previous.end < current.start).toBe(true)
   })
 
   it('aggregates every current activity instead of a cached category list', () => {

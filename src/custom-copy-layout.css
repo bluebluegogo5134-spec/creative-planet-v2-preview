@@ -1,0 +1,27 @@
+/* User-entered titles and prose may widen a line, not their containing card. */
+:is(.project-card,.current-project-card) .section-heading > div { min-width: 0; }
+:is(.project-card,.current-project-card) .section-heading > :is(button,.project-hours) { flex-shrink: 0; }
+:is(.project-card,.current-project-card) .section-heading h2,
+:is(.project-card,.current-project-card) .next-action,
+.project-description, .project-status-row .tag,
+.active-session-copy :is(h2,p), .setup-list :is(b,small), .plan-choice-grid button {
+  overflow-wrap: anywhere;
+}
+:is(.project-card,.current-project-card) .next-action, .project-description { white-space: pre-wrap; }
+.review-logbook .review-time-row {
+  grid-template-columns: 19px minmax(0,1fr) minmax(20px,.8fr) auto;
+}
+.review-logbook .review-time-row b,
+.review-logbook .review-project-legend b,
+.review-logbook .log-recent .session-line :is(b,small) {
+  min-width: 0; overflow: visible; white-space: normal; overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+.review-logbook .log-recent .session-line small { white-space: pre-wrap; }
+.review-logbook .review-time-section + .review-time-section {
+  border-top: 1px dashed var(--log-fold); padding-top: 11px;
+}
+.review-logbook .log-map-paper .review-section-title { flex-wrap: wrap; align-items: baseline; }
+.review-logbook .log-map-paper .review-section-title h2 {
+  margin: 0; color: var(--log-ink); font: 600 var(--log-subhead)/1.45 var(--log-text);
+}
