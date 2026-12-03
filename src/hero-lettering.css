@@ -97,3 +97,9 @@
 .fixed-hero-art .review-hero-v2 .review-hero-copy blockquote {
   font-size: 13px; line-height: 1.43; letter-spacing: .018em; font-weight: 400;
 }
+
+/* Reserve the header, but paint neither its background nor printed fallback
+   while the illustration AND the fixed lettering for this view are decoding. */
+.hero-assets-managed :is(.home-hero, .page-hero, .review-hero-v2):not([data-hero-state]) {
+  visibility: hidden;
+}
