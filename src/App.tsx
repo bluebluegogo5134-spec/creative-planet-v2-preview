@@ -7,6 +7,7 @@ import { automaticReviewKind, getReviewPeriod, longestPassingWeekStreak, passing
 import { weekDateKey } from './data/defaults'
 import { createBackup, restoreBackup } from './data/backup'
 import { useAppStore } from './store/useAppStore'
+import { PaperInk } from './paper-heading'
 import homeHero from '../assets/home-hero-warm.webp'
 import logInkWidths from './assets/review-logbook/hero-ink-widths.json'
 import logInkTrajectory from './assets/review-logbook/hero-ink-trajectory.webp?inline'
@@ -172,7 +173,7 @@ function HomePage({ goTo }: { goTo: (page: Page) => void }) {
         </div>
       </header>
 
-      <section className="content-stack home-stack">
+      <section className="content-stack home-stack folio-paper folio-home">
         <SurfaceDecoration />
         <article className="card progress-card">
           <div className="section-heading">
@@ -193,7 +194,7 @@ function HomePage({ goTo }: { goTo: (page: Page) => void }) {
         <article className="card current-project-card">
           <div className="section-heading compact">
             <div>
-              <p className="eyebrow">当前创作</p>
+              <p className="eyebrow"><PaperInk text="当前创作" /></p>
               <h2>{project?.name ?? '先建立一颗项目星球'}</h2>
             </div>
             <button className="text-button" type="button" onClick={() => goTo('projects')}>项目管理</button>
@@ -211,7 +212,7 @@ function HomePage({ goTo }: { goTo: (page: Page) => void }) {
 
         <article className="card week-card">
           <div className="section-heading compact">
-            <h2>本周计划</h2>
+            <h2><PaperInk text="本周计划" /></h2>
             <button className="text-button" type="button" onClick={() => goTo('plan')}>调整</button>
           </div>
           <div className="week-strip">
@@ -229,7 +230,7 @@ function HomePage({ goTo }: { goTo: (page: Page) => void }) {
         </article>
 
         <article className="card recent-card">
-          <div className="section-heading compact"><h2>最近记录</h2><button className="text-button" type="button" onClick={() => goTo('session')}>查看</button></div>
+          <div className="section-heading compact"><h2><PaperInk text="最近记录" /></h2><button className="text-button" type="button" onClick={() => goTo('session')}>查看</button></div>
           {recent.length ? recent.map((item) => <SessionLine key={item.id} session={item} projects={projects} />) : <p className="empty-copy">还没有创作记录。</p>}
         </article>
       </section>
@@ -270,7 +271,7 @@ function ProjectsPage() {
   return (
     <PageFrame eyebrow="把散落的想法，养成自己的星球" title="项目星系" image="section-heroes/projects.webp">
       <div className="project-page-heading">
-        <div><p className="eyebrow">你的创作星系</p><h2>已建立项目</h2><small>{projects.filter((project) => project.status === 'active').length} 个进行中 · {projects.filter((project) => project.status === 'archived').length} 个已归档</small></div>
+        <div><p className="eyebrow">你的创作星系</p><h2><PaperInk text="已建立项目" /></h2><small>{projects.filter((project) => project.status === 'active').length} 个进行中 · {projects.filter((project) => project.status === 'archived').length} 个已归档</small></div>
         <button className="small-add-project" type="button" aria-expanded={creating} onClick={() => setCreating((value) => !value)}>{creating ? '收起' : '＋ 新建项目'}</button>
       </div>
       {creating && <article className="card create-project-form">
@@ -477,7 +478,7 @@ function SessionPage() {
       {editingSession && <EditSessionPanel session={editingSession} projects={projects} close={() => setEditingSession(null)} save={async (input) => { await updateSession(editingSession.id, input); setEditingSession(null) }} />}
 
       <article className="card records-card">
-        <div className="section-heading compact"><h2>最近记录</h2><button className="text-button" type="button" onClick={() => setShowManual(true)}>补录</button></div>
+        <div className="section-heading compact"><h2><PaperInk text="最近记录" /></h2><button className="text-button" type="button" onClick={() => setShowManual(true)}>补录</button></div>
         {sessions.length ? sessions.slice(0, 12).map((session) => (
           <div className="record-row" key={session.id}>
             <SessionLine session={session} projects={projects} />
@@ -602,7 +603,7 @@ function PlanPage() {
   return (
     <PageFrame eyebrow="为热爱的事，先留出一片时间" title="本周计划" image="section-heroes/plan.webp">
       <article className="card weekly-goal-card">
-        <p className="eyebrow">本周创作边界</p>
+        <p className="eyebrow"><PaperInk text="本周创作边界" /></p>
         <h2>工作日 2 次连接 · 周末留出一天半</h2>
         <p>工作日每次专注 1 小时，周末合计保留 12 小时；临时计划外创作也会如实计入实际节点。</p>
       </article>
@@ -929,7 +930,7 @@ function PageFrame({ eyebrow, title, image, children }: { eyebrow: string; title
           <p>{eyebrow}</p>
         </div>
       </header>
-      <section className="content-stack"><SurfaceDecoration />{children}</section>
+      <section className={`content-stack folio-paper folio-${heroName}`}><SurfaceDecoration />{children}</section>
     </>
   )
 }
