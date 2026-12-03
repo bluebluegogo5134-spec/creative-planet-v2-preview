@@ -832,12 +832,19 @@ function ReviewOrbitMetric({ className, image, label, value }: { className: stri
 
 const REVIEW_COLORS = ['#8d84d8', '#5c9fe1', '#69a8b5', '#71ae8e', '#e7b24c', '#d98f78', '#708fc3', '#b58abf']
 
-function ReviewActivityIcon({ label }: { label: string }) {
-  if (label === '健身') return <CategoryIcon type="健身" className="review-feather-icon" />
-  if (label === '自由') return <CategoryIcon type="自由" className="review-feather-icon" />
-  if (label === '学习') return <CategoryIcon type="学习" className="review-feather-icon" />
-  if (label === '研究' || label === '阅读输入') return <img className="review-feather-icon" src={studyAsset} alt="" aria-hidden="true" />
-  return <FeatherIcon className="review-feather-icon" />
+const confirmedActivityArtwork = new Map([
+  ['采访', '01-interview.webp'],
+  ['拍摄', '02-filming.webp'],
+  ['剪辑', '03-editing.webp'],
+  ['研究', '04-research.webp']
+])
+
+function SessionActivityIcon({ label, className, inReview = false }: { label: string; className?: string; inReview?: boolean }) {
+  const artwork = confirmedActivityArtwork.get(label)
+  if (artwork) return <img className={className} src={`${import.meta.env.BASE_URL}assets/activity/${artwork}`} alt="" aria-hidden="true" />
+  if (label === '健身' || (inReview && (label === '自由' || label === '学习'))) return <CategoryIcon type={label} className={className} />
+  if (inReview && label === '阅读输入') return <img className={className} src={studyAsset} alt="" aria-hidden="true" />
+  return <FeatherIcon className={className} />
 }
 
 function ReviewTimeBreakdown({ items }: { items: Array<[string, number]> }) {
@@ -848,7 +855,7 @@ function ReviewTimeBreakdown({ items }: { items: Array<[string, number]> }) {
       <div className="review-section-title"><h3 id="review-time-heading">各类创作时长</h3><span>{formatMinutes(total)}</span></div>
       {visible.length ? <div className="review-time-list">{visible.map(([label, minutes], index) => (
         <div className="review-time-row" key={label}>
-          <span className="review-time-icon" aria-hidden="true"><ReviewActivityIcon label={label} /></span>
+          <span className="review-time-icon" aria-hidden="true"><SessionActivityIcon label={label} className="review-feather-icon" inReview /></span>
           <b>{label}</b>
           <div className="review-time-track"><i style={{ width: `${Math.max(7, total ? minutes / total * 100 : 0)}%`, background: REVIEW_COLORS[index] }} /></div>
           <span>{formatMinutes(minutes)}</span>
@@ -911,7 +918,7 @@ function SessionLine({ session, projects }: { session: CreativeSession; projects
   const project = projects.find((item) => item.id === session.projectId)
   return (
     <div className="session-line">
-      <span className="session-type-art" aria-hidden="true">{session.type === '健身' ? <CategoryIcon type="健身" /> : <FeatherIcon />}</span>
+      <span className="session-type-art" aria-hidden="true"><SessionActivityIcon label={session.type} /></span>
       <span className="session-date">{session.dateKey.slice(5)}</span>
       <div><b>{session.type}{project ? ` · ${project.name}` : ''}</b><small>{session.done || session.goal || '留下了一次创作连接'}</small></div>
       <strong>{session.type === '健身' && session.durationMinutes === 0 ? '已打卡' : formatMinutes(session.durationMinutes)}</strong>
