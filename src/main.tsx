@@ -6,6 +6,7 @@ import './styles.css'
 import './hero-lettering.css'
 import './review-logbook.css'
 import './custom-copy-layout.css'
+import './folio-paper.css'
 import { enableHeroLettering } from './hero-lettering'
 
 registerSW({ immediate: true })
