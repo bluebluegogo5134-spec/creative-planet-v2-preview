@@ -48,6 +48,10 @@ export function getReviewPeriod(kind: ReviewPeriodKind, dateKey: string): Review
   return { kind, start: `${year}-01-01`, end: `${year}-12-31`, key: `year:${year}` }
 }
 
+export function previousReviewPeriod(period: ReviewPeriod): ReviewPeriod {
+  return getReviewPeriod(period.kind, addDaysKey(period.start, -1))
+}
+
 export function automaticReviewKind(dateKey: string): ReviewPeriodKind {
   const month = Number(dateKey.slice(5, 7))
   const day = Number(dateKey.slice(8, 10))

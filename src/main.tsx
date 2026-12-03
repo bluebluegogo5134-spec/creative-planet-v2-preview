@@ -4,6 +4,8 @@ import { registerSW } from 'virtual:pwa-register'
 import App from './App'
 import './styles.css'
 import './hero-lettering.css'
+import './review-logbook.css'
+import './custom-copy-layout.css'
 import { enableHeroLettering } from './hero-lettering'
 
 registerSW({ immediate: true })
