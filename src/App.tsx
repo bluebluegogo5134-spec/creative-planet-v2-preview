@@ -3,7 +3,7 @@ import { addDaysKey, getWeekStart, getWeekStartFromDateKey, toDateKey } from './
 import { CREATIVE_TYPES, type CreativeSession, type DayPeriod, type Project, type WeekPlanItem } from './domain/model'
 import { getElapsedMs } from './domain/timer'
 import { summarizeWeek, WEEKLY_MINUTE_GOAL, WEEKLY_NODE_GOAL } from './domain/weekly'
-import { automaticReviewKind, getReviewPeriod, longestPassingWeekStreak, passingWeekStreak, previousReviewPeriod, sessionsInPeriod, summarizePeriod, type ReviewPeriodKind } from './domain/review'
+import { automaticReviewKind, getReviewPeriod, passingWeekStreak, previousReviewPeriod, sessionsInPeriod, summarizePeriod, type ReviewPeriodKind } from './domain/review'
 import { weekDateKey } from './data/defaults'
 import { createBackup, restoreBackup } from './data/backup'
 import { useAppStore } from './store/useAppStore'
@@ -661,7 +661,6 @@ function ReviewPage() {
   const streak = passingWeekStreak(sessions, weekStart)
   const easiestSlot = mostProductiveSlot(creativeInPeriod)
   const missedSlot = firstMissedCreativeSlot(weekPlan, weeklySummary.nodeDateKeys)
-  const cumulative = summarizePeriod(sessions, { kind: 'year', start: '0000-01-01', end: '9999-12-31', key: 'all' })
   const copy = REVIEW_PERIOD_COPY[periodKind]
   const isWeekly = periodKind === 'week'
   const previousPeriod = previousReviewPeriod(period)
@@ -765,10 +764,6 @@ function ReviewPage() {
         </details>
       </LogChapter>
 
-      <details className="log-fold log-archive">
-        <summary>展开累计星图</summary>
-        <CumulativeReview summary={cumulative} achievedWeeks={countPassingWeeks(sessions)} longestStreak={longestPassingWeekStreak(sessions)} />
-      </details>
       <section className="review-data-section" aria-label="数据安全与备份"><DataSafetyCard /></section>
     </section>
   </>
@@ -802,21 +797,6 @@ function LogChapter({ number, title, id, children }: { number: string; title: Lo
   return <section className="log-chapter" aria-labelledby={id}>
     <h2 className="log-mark" id={id}><span className="log-number" aria-hidden="true">{number}</span><LogInk text={title} /></h2>
     {children}
-  </section>
-}
-
-function CumulativeReview({ summary, achievedWeeks, longestStreak }: { summary: ReturnType<typeof summarizePeriod>; achievedWeeks: number; longestStreak: number }) {
-  const stars = [
-    { label: '创作节点', value: summary.nodeCount, image: 'creative-node.png' },
-    { label: '专注时长', value: formatMinutes(summary.creativeMinutes), image: 'clock.webp' },
-    { label: '建立连接', value: summary.connectionCount, image: 'comet.webp' },
-    { label: '健身记录', value: summary.gymCount, image: 'gym.webp' },
-    { label: '达标周数', value: achievedWeeks, image: 'star.webp' },
-    { label: '最长连续', value: `${longestStreak} 周`, image: 'star.webp' }
-  ]
-  return <section className="review-cumulative" aria-labelledby="review-cumulative-heading">
-    <div className="review-section-title"><h2 id="review-cumulative-heading">一路走来的星光</h2><span>累计至今</span></div>
-    <div className="review-cumulative-map" aria-label="累计创作数据"><span className="cumulative-star-trail" aria-hidden="true" />{stars.map((star, index) => <article className={`cumulative-star cumulative-star-${index + 1}`} key={star.label}><img src={reviewAsset(star.image)} alt="" aria-hidden="true" /><span>{star.label}</span><b>{star.value}</b></article>)}</div>
   </section>
 }
 
@@ -886,11 +866,6 @@ function ReviewProjectBreakdown({ items }: { items: Array<[string, number]> }) {
       </div>
     </section>
   )
-}
-
-function countPassingWeeks(sessions: CreativeSession[]): number {
-  return [...new Set(sessions.map((session) => getWeekStartFromDateKey(session.dateKey)))]
-    .filter((week) => summarizeWeek(sessions, week).passed).length
 }
 
 function mostProductiveSlot(sessions: CreativeSession[]): string {
