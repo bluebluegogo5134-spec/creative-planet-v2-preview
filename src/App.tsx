@@ -619,12 +619,12 @@ function PlanPage() {
   )
 }
 
-const REVIEW_PERIOD_COPY: Record<ReviewPeriodKind, { short: string; name: string; heroTitle: string; subtitle: string; starsHeading: string; rhythmHeading: string; journalHeading: string; donePrompt: string; nextPrompt: string }> = {
-  week: { short: '周', name: '本周', heroTitle: '本 周 复 盘', subtitle: '回头看见走过的星光', starsHeading: '这一周留下的星光', rhythmHeading: '这一周的创作节律', journalHeading: '把这一周写进星球日记', donePrompt: '这周我做成了什么', nextPrompt: '下周最重要的一个作品增量' },
-  month: { short: '月', name: '本月', heroTitle: '本 月 复 盘', subtitle: '把散落的日子连成星座', starsHeading: '这个月汇聚的星光', rhythmHeading: '这个月的创作节律', journalHeading: '把这个月写进星球日记', donePrompt: '这个月我完成了什么', nextPrompt: '下个月最重要的作品增量' },
-  quarter: { short: '季', name: '本季度', heroTitle: '季 度 复 盘', subtitle: '看见作品生长的方向', starsHeading: '这个季度汇聚的星光', rhythmHeading: '这个季度的创作节律', journalHeading: '把这个季度写进星球日记', donePrompt: '这个季度我完成了什么', nextPrompt: '下个季度最重要的作品增量' },
-  half: { short: '半年', name: '这半年', heroTitle: '半 年 复 盘', subtitle: '在更长的时间里看见自己', starsHeading: '这半年汇聚的星光', rhythmHeading: '这半年的创作节律', journalHeading: '把这半年写进星球日记', donePrompt: '这半年我完成了什么', nextPrompt: '下半年最重要的作品增量' },
-  year: { short: '年', name: '今年', heroTitle: '年 度 复 盘', subtitle: '为这一年的坚持命名', starsHeading: '这一年汇聚的星光', rhythmHeading: '这一年的创作节律', journalHeading: '把这一年写进星球日记', donePrompt: '这一年我完成了什么', nextPrompt: '明年最重要的作品增量' }
+const REVIEW_PERIOD_COPY: Record<ReviewPeriodKind, { short: string; name: string; subtitle: string; starsHeading: string; rhythmHeading: string; journalHeading: string; donePrompt: string; nextPrompt: string }> = {
+  week: { short: '周', name: '本周', subtitle: '回头看见走过的星光', starsHeading: '这一周留下的星光', rhythmHeading: '这一周的创作节律', journalHeading: '把这一周写进星球日记', donePrompt: '这周我做成了什么', nextPrompt: '下周最重要的一个作品增量' },
+  month: { short: '月', name: '本月', subtitle: '把散落的日子连成星座', starsHeading: '这个月汇聚的星光', rhythmHeading: '这个月的创作节律', journalHeading: '把这个月写进星球日记', donePrompt: '这个月我完成了什么', nextPrompt: '下个月最重要的作品增量' },
+  quarter: { short: '季', name: '本季度', subtitle: '看见作品生长的方向', starsHeading: '这个季度汇聚的星光', rhythmHeading: '这个季度的创作节律', journalHeading: '把这个季度写进星球日记', donePrompt: '这个季度我完成了什么', nextPrompt: '下个季度最重要的作品增量' },
+  half: { short: '半年', name: '这半年', subtitle: '在更长的时间里看见自己', starsHeading: '这半年汇聚的星光', rhythmHeading: '这半年的创作节律', journalHeading: '把这半年写进星球日记', donePrompt: '这半年我完成了什么', nextPrompt: '下半年最重要的作品增量' },
+  year: { short: '年', name: '今年', subtitle: '为这一年的坚持命名', starsHeading: '这一年汇聚的星光', rhythmHeading: '这一年的创作节律', journalHeading: '把这一年写进星球日记', donePrompt: '这一年我完成了什么', nextPrompt: '明年最重要的作品增量' }
 }
 
 function ReviewPage() {
@@ -668,8 +668,8 @@ function ReviewPage() {
   }
 
   return <>
-    <header className="review-hero-v2" style={{ backgroundImage: `url("${reviewAsset('review-hero-v2.webp')}")` }}>
-      <div className="review-hero-copy"><h1 className="review-hero-title">{copy.heroTitle}</h1><p className="review-hero-subtitle">{copy.subtitle}</p><span className="review-hero-divider" aria-hidden="true">✦</span><blockquote>“你为热爱的事，<br />悄悄坚持着，<br />世界会记得。”</blockquote></div>
+    <header className={`review-hero-v2 log-period-${periodKind}`} style={{ backgroundImage: `url("${reviewAsset('review-hero-v2.webp')}")` }}>
+      <div className="review-hero-copy"><h1 className="review-hero-title">航行日志</h1><p className="review-hero-subtitle">{copy.subtitle}</p><span className="review-hero-divider" aria-hidden="true">✦</span><blockquote>“你为热爱的事，<br />悄悄坚持着，<br />世界会记得。”</blockquote></div>
     </header>
     <section className="review-page-stack">
       <nav className="review-period-tabs" aria-label="选择复盘周期">{(Object.keys(REVIEW_PERIOD_COPY) as ReviewPeriodKind[]).map((kind) => <button type="button" className={periodKind === kind ? 'active' : ''} key={kind} onClick={() => setPeriodKind(kind)}>{REVIEW_PERIOD_COPY[kind].short}</button>)}</nav>

@@ -3,8 +3,11 @@ import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import App from './App'
 import './styles.css'
+import './hero-lettering.css'
+import { enableHeroLettering } from './hero-lettering'
 
 registerSW({ immediate: true })
+enableHeroLettering()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
