@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 
 const pin = '3a5442433be24439839a0afb7b72385aa5d54086'
 // A formal-only edit also changes all site asset URLs, so installed copies can refresh safely.
-const release = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 12)
+const release = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).update(readFileSync(new URL('../assets/formal-home-lettering.webp',import.meta.url))).digest('hex').slice(0, 12)
 const base = '/creative-planet-v2-preview/'
 const oldBase = '/creative-planet-custom-test/'
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -58,15 +58,16 @@ try {
   const testNotice = 'test 版 · 数据独立，不影响正式版'
   if (shell.split(testNotice).length!==2) throw Error('Unexpected settings notice')
   write('phase2/shell.mjs',shell.replace(testNotice,'设置和创作记录只保存在当前设备。'))
+  write('phase2/assets/formal-home-lettering.webp',readFileSync(join(root,'assets/formal-home-lettering.webp')))
   const profile = readFileSync(join(dest,'phase2/profile.mjs'),'utf8')
   const oldInscription = "h('img',{src:SIGNATURE,width:960,height:242,alt:SIGNATURE_TEXT,loading:'lazy',decoding:'async'}));"
-  const newInscription = "h('p',{className:'p2-profile-ink p2-formal-home-note'},\"不管我们出于谋生的需要在当下做着什么样的工作，都不能放弃我们所爱之事和我们的理想\"));"
+  const newInscription = "h('img',{className:'p2-formal-home-note',src:new URL('./assets/formal-home-lettering.webp',import.meta.url).href,width:1100,height:518,alt:\"不管我们出于谋生的需要在当下做着什么样的工作，都不能放弃我们所爱之事和我们的理想\",loading:'lazy',decoding:'async'}));"
   if (profile.split(oldInscription).length!==2) throw Error('Unexpected home inscription')
   const note = profile.replace(oldInscription,newInscription)
     .replace(/^const SIGNATURE(?:_TEXT)? = .*;\n/gm,'')
   write('phase2/profile.mjs',note)
   const profileCssPath = 'phase2/profile.css'
-  write(profileCssPath,readFileSync(join(dest,profileCssPath),'utf8') + '\n.p2-formal-home-note { box-sizing:border-box; width:min(100%,22em); margin:.2rem 0 0; font-size:clamp(1rem,4.2vw,1.12rem); line-height:1.7; text-wrap:balance; }\n')
+  write(profileCssPath,readFileSync(join(dest,profileCssPath),'utf8') + '\n.p2-profile-signature img.p2-formal-home-note { width:min(100%,20.5rem); height:auto; margin:.35rem 0 0; opacity:1; }\n')
   // Reduce only the homepage image visually, not the tap target or the other four icons.
   write('home-nav.css','.nav-item .nav-home-icon.phase2-nav-icon { width: 33px; height: 33px; margin: 2.5px 0; }\n')
   const rel = p => JSON.stringify(`./${p}`)
