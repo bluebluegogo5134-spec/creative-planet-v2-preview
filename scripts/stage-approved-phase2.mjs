@@ -62,13 +62,31 @@ try {
   copy('phase2/assets/author-inscription.webp')
   const profile = readFileSync(join(dest,'phase2/profile.mjs'),'utf8')
   const oldInscription = "h('img',{src:SIGNATURE,width:960,height:242,alt:SIGNATURE_TEXT,loading:'lazy',decoding:'async'}));"
-  const newInscription = "h('div',{className:'p2-formal-note-layout'},\n        h('div',{className:'p2-formal-note-art'},\n          h('img',{className:'p2-formal-home-note',src:new URL('./assets/formal-home-lettering.webp',import.meta.url).href,width:1100,height:518,alt:\"不管我们出于谋生的需要在当下做着什么样的工作，都不能放弃我们所爱之事和我们的理想。\",loading:'lazy',decoding:'async'}),\n          h('svg',{className:'p2-formal-note-period',viewBox:'921 78 26 26','aria-hidden':true},\n            h('image',{href:new URL('./assets/author-inscription.webp',import.meta.url).href,width:960,height:242}))),\n        h('div',{className:'p2-formal-note-credit',role:'img','aria-label':'——止住风尘'},\n          h('span',{className:'p2-formal-note-dash','aria-hidden':true}),\n          h('svg',{viewBox:'458 148 316 94','aria-hidden':true},\n            h('image',{href:new URL('./assets/author-inscription.webp',import.meta.url).href,width:960,height:242})))));"
+  // Crop the original hand-drawn strokes in place. Preserve the approved type size,
+  // break at the comma, and align the leading edges of the two lines.
+  const newInscription = `h('div',{className:'p2-formal-note-layout'},
+        h('svg',{className:'p2-formal-home-note',viewBox:'0 0 2192 272',role:'img',
+          'aria-label':'不管我们出于谋生的需要在当下做着什么样的工作，都不能放弃我们所爱之事和我们的理想。'},
+          ...[
+            [0,0,1085,126,0,0],[0,137,1100,126,1092,0],
+            [0,270,1070,130,5,140],[0,403,590,115,1080,140],
+            [921,78,26,26,1668,227,true]
+          ].map(([sx,sy,width,height,x,y,punctuation])=>h('svg',{
+            key:x+':'+y,x,y,width,height,viewBox:[sx,sy,width,height].join(' '),overflow:'hidden','aria-hidden':true
+          },h('image',{
+            href:punctuation?new URL('./assets/author-inscription.webp',import.meta.url).href:new URL('./assets/formal-home-lettering.webp',import.meta.url).href,
+            width:punctuation?960:1100,height:punctuation?242:518
+          })))),
+        h('div',{className:'p2-formal-note-credit',role:'img','aria-label':'——止住风尘'},
+          h('span',{className:'p2-formal-note-dash','aria-hidden':true}),
+          h('svg',{viewBox:'458 148 316 94','aria-hidden':true},
+            h('image',{href:new URL('./assets/author-inscription.webp',import.meta.url).href,width:960,height:242})))));`
   if (profile.split(oldInscription).length!==2) throw Error('Unexpected home inscription')
   const note = profile.replace(oldInscription,newInscription)
     .replace(/^const SIGNATURE(?:_TEXT)? = .*;\n/gm,'')
   write('phase2/profile.mjs',note)
   const profileCssPath = 'phase2/profile.css'
-  write(profileCssPath,readFileSync(join(dest,profileCssPath),'utf8') + "\n.p2-formal-note-layout { display:grid; gap:.4rem; width:min(100%,16.5rem); margin-top:.3rem; }\n.p2-formal-note-art { position:relative; }\n.p2-profile-signature img.p2-formal-home-note { width:100%; height:auto; opacity:1; }\n.p2-formal-note-period { position:absolute; inset-inline-start:53.7%; inset-block-end:2.2%; width:3.2%; height:auto; overflow:hidden; }\n.p2-formal-note-credit { justify-self:end; display:flex; gap:.3rem; align-items:center; margin-inline-end:.1rem; }\n.p2-formal-note-credit svg { display:block; width:4.5rem; height:auto; overflow:hidden; }\n.p2-formal-note-dash { width:1.1rem; height:1px; background:#837364; opacity:.75; }\n")
+  write(profileCssPath,readFileSync(join(dest,profileCssPath),'utf8') + "\n.p2-formal-note-layout { display:grid; gap:.4rem; width:min(100%,21.375rem); margin-top:.3rem; }\n.p2-formal-home-note { display:block; width:100%; height:auto; mix-blend-mode:multiply; }\n.p2-formal-note-credit { justify-self:end; display:flex; gap:.3rem; align-items:center; margin-inline-end:.1rem; }\n.p2-formal-note-credit svg { display:block; width:4.5rem; height:auto; overflow:hidden; }\n.p2-formal-note-dash { width:1.1rem; height:1px; background:#837364; opacity:.75; }\n")
   // Reduce only the homepage image visually, not the tap target or the other four icons.
   write('home-nav.css','.nav-item .nav-home-icon.phase2-nav-icon { width: 33px; height: 33px; margin: 2.5px 0; }\n')
   const rel = p => JSON.stringify(`./${p}`)
