@@ -59,15 +59,16 @@ try {
   if (shell.split(testNotice).length!==2) throw Error('Unexpected settings notice')
   write('phase2/shell.mjs',shell.replace(testNotice,'设置和创作记录只保存在当前设备。'))
   write('phase2/assets/formal-home-lettering.webp',readFileSync(join(root,'assets/formal-home-lettering.webp')))
+  copy('phase2/assets/author-inscription.webp')
   const profile = readFileSync(join(dest,'phase2/profile.mjs'),'utf8')
   const oldInscription = "h('img',{src:SIGNATURE,width:960,height:242,alt:SIGNATURE_TEXT,loading:'lazy',decoding:'async'}));"
-  const newInscription = "h('img',{className:'p2-formal-home-note',src:new URL('./assets/formal-home-lettering.webp',import.meta.url).href,width:1100,height:518,alt:\"不管我们出于谋生的需要在当下做着什么样的工作，都不能放弃我们所爱之事和我们的理想\",loading:'lazy',decoding:'async'}));"
+  const newInscription = "h('div',{className:'p2-formal-note-layout'},\n        h('div',{className:'p2-formal-note-art'},\n          h('img',{className:'p2-formal-home-note',src:new URL('./assets/formal-home-lettering.webp',import.meta.url).href,width:1100,height:518,alt:\"不管我们出于谋生的需要在当下做着什么样的工作，都不能放弃我们所爱之事和我们的理想。\",loading:'lazy',decoding:'async'}),\n          h('svg',{className:'p2-formal-note-period',viewBox:'921 78 26 26','aria-hidden':true},\n            h('image',{href:new URL('./assets/author-inscription.webp',import.meta.url).href,width:960,height:242}))),\n        h('div',{className:'p2-formal-note-credit',role:'img','aria-label':'——止住风尘'},\n          h('span',{className:'p2-formal-note-dash','aria-hidden':true}),\n          h('svg',{viewBox:'458 148 316 94','aria-hidden':true},\n            h('image',{href:new URL('./assets/author-inscription.webp',import.meta.url).href,width:960,height:242})))));"
   if (profile.split(oldInscription).length!==2) throw Error('Unexpected home inscription')
   const note = profile.replace(oldInscription,newInscription)
     .replace(/^const SIGNATURE(?:_TEXT)? = .*;\n/gm,'')
   write('phase2/profile.mjs',note)
   const profileCssPath = 'phase2/profile.css'
-  write(profileCssPath,readFileSync(join(dest,profileCssPath),'utf8') + '\n.p2-profile-signature img.p2-formal-home-note { width:min(100%,20.5rem); height:auto; margin:.35rem 0 0; opacity:1; }\n')
+  write(profileCssPath,readFileSync(join(dest,profileCssPath),'utf8') + "\n.p2-formal-note-layout { display:grid; gap:.4rem; width:min(100%,16.5rem); margin-top:.3rem; }\n.p2-formal-note-art { position:relative; }\n.p2-profile-signature img.p2-formal-home-note { width:100%; height:auto; opacity:1; }\n.p2-formal-note-period { position:absolute; inset-inline-start:53.7%; inset-block-end:2.2%; width:3.2%; height:auto; overflow:hidden; }\n.p2-formal-note-credit { justify-self:end; display:flex; gap:.3rem; align-items:center; margin-inline-end:.1rem; }\n.p2-formal-note-credit svg { display:block; width:4.5rem; height:auto; overflow:hidden; }\n.p2-formal-note-dash { width:1.1rem; height:1px; background:#837364; opacity:.75; }\n")
   // Reduce only the homepage image visually, not the tap target or the other four icons.
   write('home-nav.css','.nav-item .nav-home-icon.phase2-nav-icon { width: 33px; height: 33px; margin: 2.5px 0; }\n')
   const rel = p => JSON.stringify(`./${p}`)
