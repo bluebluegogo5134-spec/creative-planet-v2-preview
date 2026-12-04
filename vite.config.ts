@@ -26,7 +26,8 @@ export default defineConfig({
       },
       workbox: {
         cleanupOutdatedCaches: true,
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp}'],
+        ignoreURLParametersMatching: [/^v$/, /^utm_/, /^fbclid$/],
+        globPatterns: ['**/*.{js,mjs,json,css,html,ico,png,svg,jpg,webp,woff2}'],
         navigateFallback: 'index.html'
       }
     })

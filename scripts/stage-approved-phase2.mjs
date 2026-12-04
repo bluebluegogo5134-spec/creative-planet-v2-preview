@@ -1,0 +1,81 @@
+// Materialize the reviewed test release into this build, never fetch it from a visitor's browser.
+import {execFileSync} from 'node:child_process'
+import {cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join, resolve, dirname} from 'node:path'
+import {fileURLToPath} from 'node:url'
+
+const pin = '3a5442433be24439839a0afb7b72385aa5d54086'
+const release = pin.slice(0, 12)
+const base = '/creative-planet-v2-preview/'
+const oldBase = '/creative-planet-custom-test/'
+const root = fileURLToPath(new URL('../', import.meta.url))
+const tmp = mkdtempSync(join(tmpdir(), 'planet-approved-'))
+const git = (cwd, ...args) => execFileSync('git', args, {cwd, maxBuffer:32*1024*1024})
+try {
+  const local = process.env.PLANET_TEST_CHECKOUT
+  const repo = local ? resolve(local) : tmp
+  if (!local) {
+    git(repo, 'init', '-q')
+    git(repo, 'fetch', '-q', '--depth=1', 'https://github.com/bluebluegogo5134-spec/creative-planet-custom-test.git', pin)
+  }
+  if (git(repo, 'rev-parse', `${pin}^{commit}`).toString().trim() !== pin) throw Error('Unexpected test release revision')
+  const source = join(tmp, 'tree')
+  mkdirSync(source)
+  execFileSync('tar', ['-xf', '-', '-C', source], {input:git(repo, 'archive', pin)})
+  const staging = join(root,'public','phase2-release')
+  rmSync(staging, {recursive:true,force:true})
+  const dest = join(staging,release)
+  mkdirSync(dest,{recursive:true})
+  const html = readFileSync(join(source,'index.html'),'utf8')
+  const cleanPath = p => p.replace(oldBase,'').replace(/^\.\//,'').split('?')[0]
+  const styles = [...html.matchAll(/<link rel="stylesheet"(?: crossorigin)? href="([^"]+)"/g)].map(m=>cleanPath(m[1]))
+  const entries = [...html.matchAll(/<script type="module"(?: crossorigin)? src="([^"]+)"/g)].map(m=>cleanPath(m[1]))
+  const entry = entries.find(p=>/assets\/index-phase2-[a-f0-9]+\.js$/.test(p))
+  const hero = entries.find(p=>p.includes('hero-presentation'))
+  if (!entry || !hero || styles.length !== 8) throw Error('Unexpected reviewed entry layout')
+  const releaseBase = `${base}phase2-release/${release}/`
+  const copy = (path) => {
+    mkdirSync(dirname(join(dest,path)),{recursive:true})
+    cpSync(join(source,path),join(dest,path),{recursive:true})
+  }
+  const write = (path,data) => {
+    mkdirSync(dirname(join(dest,path)),{recursive:true})
+    writeFileSync(join(dest,path),data)
+  }
+  const runtime = readFileSync(join(source,entry),'utf8')
+  const voyage = runtime.match(/\.\/voyage-logbook-phase2-[a-f0-9]+\.js/)?.[0]?.slice(2)
+  if (!voyage || runtime.split('creativePlanetCustomizationPreview').length!==2) throw Error('Unexpected formalization anchors')
+  write(entry,runtime.replaceAll(oldBase,releaseBase).replace('creativePlanetCustomizationPreview','creativePlanetV2'))
+  for (const path of [`assets/${voyage}`,hero,...styles]) {
+    write(path,readFileSync(join(source,path),'utf8').replaceAll(oldBase,releaseBase))
+  }
+  for (const path of ['assets/activity','assets/hero-lettering','assets/nav','assets/review','assets/section-heroes','assets/feather-pen-original.png','assets/study-book-clean.png','assets/home-hero-warm-B-JWFyV4.webp','assets/watercolor-star-trail-D30Bo4z6.webp','phase2/assets/habits','phase2/assets/author-inscription.webp','phase2/assets/nav-home-observatory.webp','phase2/assets/nav-log-watercolor.webp','phase2/assets/plan-free-watercolor.webp','phase2/assets/settings-planet-watercolor.webp','phase2/assets/wenkai-light.woff2','phase2/assets/wenkai-OFL.txt']) copy(path)
+  for (const file of readdirSync(join(source,'phase2'))) if (/^(?!.*\.test\.)[\w-]+\.mjs$/.test(file)) copy(`phase2/${file}`)
+  const shell = readFileSync(join(dest,'phase2/shell.mjs'),'utf8')
+  const testNotice = 'test 版 · 数据独立，不影响正式版'
+  if (shell.split(testNotice).length!==2) throw Error('Unexpected settings notice')
+  write('phase2/shell.mjs',shell.replace(testNotice,'设置和创作记录只保存在当前设备。'))
+  // Reduce only the homepage image visually, not the tap target or the other four icons.
+  write('home-nav.css','.nav-item .nav-home-icon.phase2-nav-icon { width: 33px; height: 33px; margin: 2.5px 0; }\n')
+  const rel = p => JSON.stringify(`./${p}`)
+  write('start.mjs',`
+const load = path => new Promise((resolve,reject) => {
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = new URL(path,import.meta.url).href;
+  link.onload = resolve;
+  link.onerror = () => reject(new Error('Stylesheet not available'));
+  document.head.append(link);
+});
+export async function start() {
+  await Promise.all([${[...styles,'home-nav.css'].map(rel).join(',')}].map(load));
+  await import(${rel(hero)});
+  await import(${rel(entry)});
+}
+`)
+  writeFileSync(join(staging,'release.json'),JSON.stringify({release}))
+  console.log(`Staged reviewed release ${pin} for ${base}`)
+} finally {
+  rmSync(tmp,{recursive:true,force:true})
+}
