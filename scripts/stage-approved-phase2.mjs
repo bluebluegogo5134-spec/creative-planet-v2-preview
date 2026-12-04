@@ -1,12 +1,14 @@
 // Materialize the reviewed test release into this build, never fetch it from a visitor's browser.
 import {execFileSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
 import {cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join, resolve, dirname} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 const pin = '3a5442433be24439839a0afb7b72385aa5d54086'
-const release = pin.slice(0, 12)
+// A formal-only edit also changes all site asset URLs, so installed copies can refresh safely.
+const release = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 12)
 const base = '/creative-planet-v2-preview/'
 const oldBase = '/creative-planet-custom-test/'
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -50,12 +52,21 @@ try {
   for (const path of [`assets/${voyage}`,hero,...styles]) {
     write(path,readFileSync(join(source,path),'utf8').replaceAll(oldBase,releaseBase))
   }
-  for (const path of ['assets/activity','assets/hero-lettering','assets/nav','assets/review','assets/section-heroes','assets/feather-pen-original.png','assets/study-book-clean.png','assets/home-hero-warm-B-JWFyV4.webp','assets/watercolor-star-trail-D30Bo4z6.webp','phase2/assets/habits','phase2/assets/author-inscription.webp','phase2/assets/nav-home-observatory.webp','phase2/assets/nav-log-watercolor.webp','phase2/assets/plan-free-watercolor.webp','phase2/assets/settings-planet-watercolor.webp','phase2/assets/wenkai-light.woff2','phase2/assets/wenkai-OFL.txt']) copy(path)
+  for (const path of ['assets/activity','assets/hero-lettering','assets/nav','assets/review','assets/section-heroes','assets/feather-pen-original.png','assets/study-book-clean.png','assets/home-hero-warm-B-JWFyV4.webp','assets/watercolor-star-trail-D30Bo4z6.webp','phase2/assets/habits','phase2/assets/nav-home-observatory.webp','phase2/assets/nav-log-watercolor.webp','phase2/assets/plan-free-watercolor.webp','phase2/assets/settings-planet-watercolor.webp','phase2/assets/wenkai-light.woff2','phase2/assets/wenkai-OFL.txt']) copy(path)
   for (const file of readdirSync(join(source,'phase2'))) if (/^(?!.*\.test\.)[\w-]+\.mjs$/.test(file)) copy(`phase2/${file}`)
   const shell = readFileSync(join(dest,'phase2/shell.mjs'),'utf8')
   const testNotice = 'test 版 · 数据独立，不影响正式版'
   if (shell.split(testNotice).length!==2) throw Error('Unexpected settings notice')
   write('phase2/shell.mjs',shell.replace(testNotice,'设置和创作记录只保存在当前设备。'))
+  const profile = readFileSync(join(dest,'phase2/profile.mjs'),'utf8')
+  const oldInscription = "h('img',{src:SIGNATURE,width:960,height:242,alt:SIGNATURE_TEXT,loading:'lazy',decoding:'async'}));"
+  const newInscription = "h('p',{className:'p2-profile-ink p2-formal-home-note'},\"不管我们出于谋生的需要在当下做着什么样的工作，都不能放弃我们所爱之事和我们的理想\"));"
+  if (profile.split(oldInscription).length!==2) throw Error('Unexpected home inscription')
+  const note = profile.replace(oldInscription,newInscription)
+    .replace(/^const SIGNATURE(?:_TEXT)? = .*;\n/gm,'')
+  write('phase2/profile.mjs',note)
+  const profileCssPath = 'phase2/profile.css'
+  write(profileCssPath,readFileSync(join(dest,profileCssPath),'utf8') + '\n.p2-formal-home-note { box-sizing:border-box; width:min(100%,22em); margin:.2rem 0 0; font-size:clamp(1rem,4.2vw,1.12rem); line-height:1.7; text-wrap:balance; }\n')
   // Reduce only the homepage image visually, not the tap target or the other four icons.
   write('home-nav.css','.nav-item .nav-home-icon.phase2-nav-icon { width: 33px; height: 33px; margin: 2.5px 0; }\n')
   const rel = p => JSON.stringify(`./${p}`)
