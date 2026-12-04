@@ -31,7 +31,7 @@ const featherAsset = `${import.meta.env.BASE_URL}assets/feather-pen-original.png
 const studyAsset = `${import.meta.env.BASE_URL}assets/study-book-clean.png?v=1`
 const surfaceAccentAsset = `${import.meta.env.BASE_URL}assets/review/comet.webp?v=3`
 const navAssets: Record<Exclude<Page, 'session'>, string> = {
-  home: `${import.meta.env.BASE_URL}assets/nav/home.webp?v=1`,
+  home: `${import.meta.env.BASE_URL}assets/nav/home-observatory.webp`,
   projects: `${import.meta.env.BASE_URL}assets/nav/projects.webp?v=1`,
   plan: `${import.meta.env.BASE_URL}assets/nav/plan.webp?v=1`,
   review: `${import.meta.env.BASE_URL}assets/nav/review.webp?v=1`
