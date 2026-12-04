@@ -4,3 +4,5 @@ dist/
 *.local
 coverage/
 *.tsbuildinfo
+
+/public/phase2-release/
