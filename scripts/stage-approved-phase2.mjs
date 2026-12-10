@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os'
 import {join, resolve, dirname} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
-const pin = '3a5442433be24439839a0afb7b72385aa5d54086'
+const pin = '3acf5384f329d52062253dd93d29130b0567e82d'
 // A formal-only edit also changes all site asset URLs, so installed copies can refresh safely.
 const release = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).update(readFileSync(new URL('../assets/formal-home-lettering.webp',import.meta.url))).digest('hex').slice(0, 12)
 const base = '/creative-planet-v2-preview/'
